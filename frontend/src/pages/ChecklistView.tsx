@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, RotateCcw, Sparkles, Wrench } from 'lucide-react';
+import { Check, ExternalLink, Image, PlayCircle, RotateCcw, Sparkles, Wrench } from 'lucide-react';
 import {
   BASE_CHECKLIST_CATEGORIES,
   getChronicItemId,
@@ -7,6 +7,7 @@ import {
 } from '../data/checklistItems';
 import type { ChronicIssue, ChronicSeverity, EvaluationResponse } from '../types/api';
 import { formatCurrency } from '../utils/format';
+import { isSafeVisualReferenceUrl } from '../utils/marketLinks';
 import {
   clearChecklistProgress,
   loadChecklistProgress,
@@ -156,53 +157,89 @@ export function ChecklistView({
               const itemId = getChronicItemId(issue, index);
               const isChecked = checkedIds.includes(itemId);
               const sev = CHRONIC_SEVERITY_STYLES[issue.severity] ?? CHRONIC_SEVERITY_STYLES.media;
+              const hasVideo = isSafeVisualReferenceUrl(issue.video_search_url);
+              const hasImage = isSafeVisualReferenceUrl(issue.image_search_url);
 
               return (
-                <label
+                <div
                   key={itemId}
-                  className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-md border p-3.5 ${
+                  className={`rounded-md border p-3.5 ${
                     isChecked
                       ? 'border-success/40 bg-success-container/50'
                       : 'border-outline-variant bg-surface-bright hover:border-primary/50'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => handleToggle(itemId)}
-                    className="sr-only peer"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 ${
-                      isChecked
-                        ? 'border-success bg-success text-success-on'
-                        : 'border-outline bg-surface-lowest'
-                    }`}
-                  >
-                    {isChecked && <Check className="h-4 w-4" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
-                          isChecked ? 'line-through text-surface-on-variant' : 'text-on-background'
-                        }`}
-                      >
-                        <Wrench className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                        {issue.component}
+                  <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => handleToggle(itemId)}
+                      className="sr-only peer"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 ${
+                        isChecked
+                          ? 'border-success bg-success text-success-on'
+                          : 'border-outline bg-surface-lowest'
+                      }`}
+                    >
+                      {isChecked && <Check className="h-4 w-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
+                            isChecked ? 'line-through text-surface-on-variant' : 'text-on-background'
+                          }`}
+                        >
+                          <Wrench className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          {issue.component}
+                        </span>
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${sev.classes}`}
+                        >
+                          {sev.label}
+                        </span>
                       </span>
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${sev.classes}`}
-                      >
-                        {sev.label}
+                      <span className="mt-1 block text-xs leading-relaxed text-surface-on-variant">
+                        {issue.what_to_check}
                       </span>
                     </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-surface-on-variant">
-                      {issue.what_to_check}
-                    </span>
-                  </span>
-                </label>
+                  </label>
+
+                  {/* Links posicionados fora do <label> + stopPropagation para nunca marcar/desmarcar o checkbox */}
+                  {(hasVideo || hasImage) && (
+                    <div className="mt-3 flex flex-wrap gap-2 pl-9">
+                      {hasVideo && (
+                        <a
+                          href={issue.video_search_url!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => event.stopPropagation()}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-low px-3 py-1.5 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Ver vídeos no YouTube</span>
+                          <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                        </a>
+                      )}
+                      {hasImage && (
+                        <a
+                          href={issue.image_search_url!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => event.stopPropagation()}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-low px-3 py-1.5 text-xs font-semibold text-on-background hover:border-primary hover:bg-primary-95 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <Image className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Ver fotos</span>
+                          <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

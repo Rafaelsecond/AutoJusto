@@ -15,14 +15,18 @@ import type {
   EvaluationResponse,
   SavedComparisonItem,
 } from './types/api';
+import { createInitialFormDraft, type VehicleFormDraft } from './types/form';
 import {
+  clearFormDraft,
   isInComparison,
   loadChecklistProgress,
   loadComparisons,
+  loadFormDraft,
   loadLastEvaluation,
   MAX_COMPARISON_ITEMS,
   removeComparison,
   saveComparison,
+  saveFormDraft,
   saveLastEvaluation,
 } from './utils/storage';
 
@@ -31,6 +35,9 @@ export function App() {
 
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+
+  // Rascunho persistido do formulário na sessão (não perde dados ao navegar entre telas)
+  const [formDraft, setFormDraft] = useState<VehicleFormDraft>(() => loadFormDraft());
 
   const [currentEvaluation, setCurrentEvaluation] = useState<EvaluationResponse | null>(
     initialStored?.evaluation ?? null,
@@ -68,6 +75,18 @@ export function App() {
     const timer = window.setTimeout(() => setToastMessage(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  const handleDraftChange = useCallback((nextDraft: VehicleFormDraft) => {
+    setFormDraft(nextDraft);
+    saveFormDraft(nextDraft);
+  }, []);
+
+  const handleResetFormDraft = useCallback(() => {
+    clearFormDraft();
+    setFormDraft(createInitialFormDraft());
+    setEvaluationError(null);
+    triggerToast('Pesquisa limpa! Pode escolher outro veículo.');
+  }, [triggerToast]);
 
   const loadDossierForEvaluation = useCallback((evaluation: EvaluationResponse) => {
     dossierAbortRef.current?.abort();
@@ -274,6 +293,9 @@ export function App() {
 
         {currentView === 'input' && (
           <VehicleInputView
+            draft={formDraft}
+            onDraftChange={handleDraftChange}
+            onResetDraft={handleResetFormDraft}
             isSubmitting={isEvaluating}
             submitError={evaluationError}
             onSubmitEvaluation={handleSubmitEvaluation}

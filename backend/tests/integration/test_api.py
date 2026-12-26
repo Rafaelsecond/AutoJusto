@@ -248,6 +248,26 @@ def test_dossier_ready_and_cached_on_second_call(make_test_app: Callable[..., Fa
         assert first_body["cached_until"] is not None
         assert first_body["model_used"] == "gemini-3.5-flash-lite"
         assert len(first_body["dossier"]["chronic_issues"]) == 2
+        for issue in first_body["dossier"]["chronic_issues"]:
+            assert issue["visual_search_query"]
+            assert issue["video_search_url"].startswith(
+                "https://www.youtube.com/results?search_query="
+            )
+            assert issue["image_search_url"].startswith("https://www.google.com/search?tbm=isch&q=")
+
+        # 1º ponto usa a query da IA; 2º ponto (sem query no mock) recebe fallback automático
+        assert (
+            first_body["dossier"]["chronic_issues"][0]["visual_search_query"]
+            == "VW Polo 200 TSI 2020 bicos injetores como verificar"
+        )
+        assert "Volkswagen" in first_body["dossier"]["chronic_issues"][1]["visual_search_query"]
+
+        with app.state.session_factory() as db:
+            cached_row = db.scalar(
+                select(AiDossierCache).where(AiDossierCache.fipe_code == "005509-3")
+            )
+            assert cached_row is not None
+            assert cached_row.prompt_version == "v2"
 
         second = client.post("/api/v1/dossier", json=payload)
         assert second.status_code == 200
@@ -420,13 +440,14 @@ def test_dossier_prevents_cache_poisoning_and_uses_official_fipe_metadata(
         assert sent.model == "Polo 1.0 200 TSI Comfortline Automático"
         assert sent.fuel == "Flex"
 
-        # Cache gravado sob combustível oficial ("flex"), não o adulterado ("diesel")
+        # Cache gravado sob combustível oficial ("flex") e prompt_version="v2"
         with app.state.session_factory() as db:
             cached_row = db.scalar(
                 select(AiDossierCache).where(AiDossierCache.fipe_code == "005509-3")
             )
             assert cached_row is not None
             assert cached_row.fuel == "flex"
+            assert cached_row.prompt_version == "v2"
 
         # Requisição legítima subsequente reutiliza o cache oficial sem nova chamada ao Gemini
         second = client.post("/api/v1/dossier", json=legitimate_payload)

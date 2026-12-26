@@ -2,8 +2,11 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ExternalLink,
   Handshake,
+  Image,
   Info,
+  PlayCircle,
   RefreshCw,
   Sparkles,
   ThumbsDown,
@@ -11,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ChronicSeverity, DossierResponse } from '../types/api';
+import { isSafeVisualReferenceUrl } from '../utils/marketLinks';
 
 interface AiDossierSectionProps {
   status: 'idle' | 'loading' | 'loaded' | 'error';
@@ -227,6 +231,9 @@ export function AiDossierSection({
                 ) : (
                   data.dossier.chronic_issues.map((issue) => {
                     const sev = SEVERITY_BADGE[issue.severity] ?? SEVERITY_BADGE.media;
+                    const hasVideo = isSafeVisualReferenceUrl(issue.video_search_url);
+                    const hasImage = isSafeVisualReferenceUrl(issue.image_search_url);
+
                     return (
                       <div
                         key={`${issue.component}-${issue.severity}`}
@@ -248,6 +255,35 @@ export function AiDossierSection({
                         <p className="mt-2 text-sm leading-relaxed text-surface-on-variant">
                           <strong>Como conferir na visita:</strong> {issue.what_to_check}
                         </p>
+
+                        {(hasVideo || hasImage) && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {hasVideo && (
+                              <a
+                                href={issue.video_search_url!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>Ver vídeos no YouTube</span>
+                                <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                              </a>
+                            )}
+                            {hasImage && (
+                              <a
+                                href={issue.image_search_url!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-bright px-3 py-1.5 text-xs font-semibold text-on-background hover:border-primary hover:bg-primary-95 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <Image className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>Ver fotos de referência</span>
+                                <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })

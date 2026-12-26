@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VehicleInputView } from '../pages/VehicleInputView';
 import { api } from '../services/api';
+import { FORM_DRAFT_STORAGE_KEY } from '../utils/storage';
 
 vi.mock('../services/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api')>();
@@ -20,6 +21,8 @@ vi.mock('../services/api', async (importOriginal) => {
 describe('VehicleInputView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
     vi.mocked(api.getFipeBrands).mockResolvedValue({
       source: 'parallelum',
       cached: true,
@@ -81,5 +84,69 @@ describe('VehicleInputView', () => {
       expect(screen.getByLabelText(/Preço pedido/i)).toHaveValue('71900');
       expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('68000');
     });
+  });
+
+  it('preserva o rascunho ao desmontar/remontar e limpa tudo ao clicar em "Limpar pesquisa"', async () => {
+    const user = userEvent.setup();
+
+    const firstRender = render(
+      <VehicleInputView
+        isSubmitting={false}
+        submitError={null}
+        onSubmitEvaluation={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Marca')).not.toBeDisabled();
+    });
+
+    await user.selectOptions(screen.getByLabelText('Marca'), '59');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Modelo e versão')).not.toBeDisabled();
+    });
+    await user.selectOptions(screen.getByLabelText('Modelo e versão'), '8123');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Ano / combustível')).not.toBeDisabled();
+    });
+    await user.selectOptions(screen.getByLabelText('Ano / combustível'), '2020-5');
+
+    await user.type(screen.getByLabelText(/Preço pedido/i), '72.500,00');
+    await user.type(screen.getByLabelText(/Quilometragem/i), '55000');
+    await user.selectOptions(screen.getByLabelText(/Estado \(UF\)/i), 'MG');
+
+    // Simula sair da tela de Entrada e voltar depois
+    firstRender.unmount();
+
+    render(
+      <VehicleInputView
+        isSubmitting={false}
+        submitError={null}
+        onSubmitEvaluation={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Marca')).toHaveValue('59');
+      expect(screen.getByLabelText('Modelo e versão')).toHaveValue('8123');
+      expect(screen.getByLabelText('Ano / combustível')).toHaveValue('2020-5');
+    });
+
+    expect(screen.getByLabelText(/Preço pedido/i)).toHaveValue('72.500,00');
+    expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('55000');
+    expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue('MG');
+
+    // Agora limpa toda a pesquisa
+    const clearButton = screen.getByRole('button', { name: /Limpar pesquisa/i });
+    expect(clearButton).toBeEnabled();
+    await user.click(clearButton);
+
+    expect(screen.getByLabelText('Marca')).toHaveValue('');
+    expect(screen.getByLabelText('Modelo e versão')).toHaveValue('');
+    expect(screen.getByLabelText('Ano / combustível')).toHaveValue('');
+    expect(screen.getByLabelText(/Preço pedido/i)).toHaveValue('');
+    expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('');
+    expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue('SP');
+    expect(window.sessionStorage.getItem(FORM_DRAFT_STORAGE_KEY)).toBeNull();
   });
 });

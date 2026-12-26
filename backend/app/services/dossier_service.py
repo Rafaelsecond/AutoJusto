@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import FipeUnavailableError
 from app.db.models import AiDossierCache
+from app.domain.visual_links import enrich_dossier_visual_references
 from app.integrations.gemini_client import GeminiDossierClient
 from app.schemas.dossier import DossierContent, DossierRequest, DossierResponse
 from app.services.fipe_service import FipeService
@@ -40,7 +41,7 @@ class DossierService:
         db: Session,
         fipe_service: FipeService,
         gemini_client: GeminiDossierClient,
-        prompt_version: str = "v1",
+        prompt_version: str = "v2",
         cache_ttl_days: int = 30,
     ) -> None:
         self.db = db
@@ -90,7 +91,12 @@ class DossierService:
             fuel_key=fuel_key,
         )
         if cached_entry is not None and _ensure_utc(cached_entry.expires_at) > now:
-            content = DossierContent.model_validate_json(cached_entry.payload_json)
+            content = enrich_dossier_visual_references(
+                DossierContent.model_validate_json(cached_entry.payload_json),
+                brand=official_vehicle.brand,
+                model=official_vehicle.model,
+                model_year=official_vehicle.model_year,
+            )
             return DossierResponse(
                 status="ready",
                 cached=True,
@@ -107,11 +113,18 @@ class DossierService:
         if generated is None:
             return self._unavailable_response()
 
+        enriched = enrich_dossier_visual_references(
+            generated,
+            brand=official_vehicle.brand,
+            model=official_vehicle.model,
+            model_year=official_vehicle.model_year,
+        )
+
         model_used = getattr(self.gemini_client, "last_model_used", None) or (
             self.gemini_client.model_name
         )
         expires_at = now + self.cache_ttl
-        payload_json = generated.model_dump_json()
+        payload_json = enriched.model_dump_json()
 
         if cached_entry is not None:
             cached_entry.model_used = model_used
@@ -139,7 +152,7 @@ class DossierService:
             cached_until=expires_at,
             model_used=model_used,
             disclaimer=READY_DISCLAIMER,
-            dossier=generated,
+            dossier=enriched,
         )
 
     @staticmethod

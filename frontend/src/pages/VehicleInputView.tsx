@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Calculator,
@@ -6,6 +6,7 @@ import {
   ClipboardPaste,
   Loader2,
   Lock,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -19,9 +20,13 @@ import {
   type InspectionFlag,
   type InspectionStatus,
   type UF,
-  type VehicleCondition,
 } from '../types/api';
-import { parseAdTextLocally, type ParsedAdResult } from '../utils/adParser';
+import {
+  createInitialFormDraft,
+  hasFormDraftData,
+  type VehicleFormDraft,
+} from '../types/form';
+import { parseAdTextLocally } from '../utils/adParser';
 import {
   CONDITION_OPTIONS,
   formatCurrency,
@@ -31,14 +36,16 @@ import {
   parseBrlInput,
   UF_NAMES,
 } from '../utils/format';
+import { clearFormDraft, loadFormDraft, saveFormDraft } from '../utils/storage';
 
 interface VehicleInputViewProps {
+  draft?: VehicleFormDraft;
+  onDraftChange?: (nextDraft: VehicleFormDraft) => void;
+  onResetDraft?: () => void;
   isSubmitting: boolean;
   submitError: string | null;
   onSubmitEvaluation: (request: EvaluationRequest) => Promise<void>;
 }
-
-type InputTab = 'fipe' | 'paste';
 
 function normalizeLookup(value: string): string {
   return value
@@ -49,20 +56,37 @@ function normalizeLookup(value: string): string {
 }
 
 export function VehicleInputView({
+  draft: controlledDraft,
+  onDraftChange,
+  onResetDraft,
   isSubmitting,
   submitError,
   onSubmitEvaluation,
 }: VehicleInputViewProps) {
-  const [activeTab, setActiveTab] = useState<InputTab>('fipe');
+  // Suporta uso controlado (via App.tsx) e stand-alone (sincronizado com sessionStorage)
+  const [internalDraft, setInternalDraft] = useState<VehicleFormDraft>(() => loadFormDraft());
+  const draft = controlledDraft ?? internalDraft;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const updateDraft = useCallback(
+    (patch: Partial<VehicleFormDraft>) => {
+      const next: VehicleFormDraft = { ...draftRef.current, ...patch };
+      draftRef.current = next;
+      if (onDraftChange) {
+        onDraftChange(next);
+      } else {
+        setInternalDraft(next);
+        saveFormDraft(next);
+      }
+    },
+    [onDraftChange],
+  );
 
   // Catálogo FIPE em cascata
   const [brands, setBrands] = useState<FipeItem[]>([]);
   const [models, setModels] = useState<FipeItem[]>([]);
   const [years, setYears] = useState<FipeItem[]>([]);
-
-  const [brandCode, setBrandCode] = useState('');
-  const [modelCode, setModelCode] = useState('');
-  const [yearCode, setYearCode] = useState('');
 
   const [loadingBrands, setLoadingBrands] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -76,22 +100,8 @@ export function VehicleInputView({
   const [modelsReloadKey, setModelsReloadKey] = useState(0);
   const [yearsReloadKey, setYearsReloadKey] = useState(0);
 
-  // Modo Colar Anúncio (100% local)
-  const [rawAdText, setRawAdText] = useState('');
-  const [parsedAd, setParsedAd] = useState<ParsedAdResult | null>(null);
   const [pendingModelHint, setPendingModelHint] = useState<string | null>(null);
   const [pendingYearHint, setPendingYearHint] = useState<number | null>(null);
-
-  // Dados do perfil do carro
-  const [askingPriceInput, setAskingPriceInput] = useState('');
-  const [mileageInput, setMileageInput] = useState('60000');
-  const [uf, setUf] = useState<UF>('SP');
-  const [condition, setCondition] = useState<VehicleCondition>('bom');
-  const [singleOwner, setSingleOwner] = useState(false);
-  const [dealershipService, setDealershipService] = useState(false);
-  const [hasManualSpareKey, setHasManualSpareKey] = useState(true);
-  const [inspectionStatus, setInspectionStatus] = useState<InspectionStatus>('nao_feito');
-  const [inspectionFlags, setInspectionFlags] = useState<InspectionFlag[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // 1. Carrega marcas FIPE
@@ -120,13 +130,11 @@ export function VehicleInputView({
     return () => controller.abort();
   }, [brandsReloadKey]);
 
-  // 2. Carrega modelos quando a marca muda
+  // 2. Carrega modelos quando a marca está definida — SEM apagar modelCode/yearCode preservados no rascunho
   useEffect(() => {
-    if (!brandCode) {
+    if (!draft.brandCode) {
       setModels([]);
-      setModelCode('');
       setYears([]);
-      setYearCode('');
       setModelsError(null);
       return;
     }
@@ -134,12 +142,9 @@ export function VehicleInputView({
     const controller = new AbortController();
     setLoadingModels(true);
     setModelsError(null);
-    setModelCode('');
-    setYears([]);
-    setYearCode('');
 
     api
-      .getFipeModels(brandCode, controller.signal)
+      .getFipeModels(draft.brandCode, controller.signal)
       .then((response) => {
         setModels(response.items);
         if (pendingModelHint) {
@@ -148,7 +153,7 @@ export function VehicleInputView({
             normalizeLookup(item.name).includes(hintNorm),
           );
           if (matchedModel) {
-            setModelCode(matchedModel.code);
+            updateDraft({ modelCode: matchedModel.code, yearCode: '' });
           }
           setPendingModelHint(null);
         }
@@ -166,15 +171,14 @@ export function VehicleInputView({
       });
 
     return () => controller.abort();
-    // pendingModelHint é consumido intencionalmente na troca de marca via Colar Anúncio
+    // pendingModelHint é consumido intencionalmente quando o usuário usa Colar Anúncio
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandCode, modelsReloadKey]);
+  }, [draft.brandCode, modelsReloadKey]);
 
-  // 3. Carrega anos quando o modelo muda
+  // 3. Carrega anos quando marca e modelo estão definidos — SEM apagar yearCode preservado no rascunho
   useEffect(() => {
-    if (!brandCode || !modelCode) {
+    if (!draft.brandCode || !draft.modelCode) {
       setYears([]);
-      setYearCode('');
       setYearsError(null);
       return;
     }
@@ -182,17 +186,16 @@ export function VehicleInputView({
     const controller = new AbortController();
     setLoadingYears(true);
     setYearsError(null);
-    setYearCode('');
 
     api
-      .getFipeYears(brandCode, modelCode, controller.signal)
+      .getFipeYears(draft.brandCode, draft.modelCode, controller.signal)
       .then((response) => {
         setYears(response.items);
         if (pendingYearHint) {
           const yearStr = String(pendingYearHint);
           const matchedYear = response.items.find((item) => item.name.includes(yearStr));
           if (matchedYear) {
-            setYearCode(matchedYear.code);
+            updateDraft({ yearCode: matchedYear.code });
           }
           setPendingYearHint(null);
         }
@@ -210,30 +213,69 @@ export function VehicleInputView({
       });
 
     return () => controller.abort();
+    // pendingYearHint é consumido intencionalmente quando o usuário usa Colar Anúncio
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandCode, modelCode, yearsReloadKey]);
+  }, [draft.brandCode, draft.modelCode, yearsReloadKey]);
 
-  function handleParseAd() {
-    const result = parseAdTextLocally(rawAdText);
-    setParsedAd(result);
+  function handleBrandChange(nextCode: string) {
+    setPendingModelHint(null);
+    setPendingYearHint(null);
+    setModels([]);
+    setYears([]);
+    updateDraft({ brandCode: nextCode, modelCode: '', yearCode: '' });
+  }
+
+  function handleModelChange(nextCode: string) {
+    setPendingYearHint(null);
+    setYears([]);
+    updateDraft({ modelCode: nextCode, yearCode: '' });
+  }
+
+  function handleYearChange(nextCode: string) {
+    updateDraft({ yearCode: nextCode });
+  }
+
+  function handleResetClick() {
+    setPendingModelHint(null);
+    setPendingYearHint(null);
+    setModels([]);
+    setYears([]);
     setValidationError(null);
 
+    if (onResetDraft) {
+      onResetDraft();
+    } else {
+      clearFormDraft();
+      const fresh = createInitialFormDraft();
+      draftRef.current = fresh;
+      setInternalDraft(fresh);
+    }
+  }
+
+  function handleParseAd() {
+    const result = parseAdTextLocally(draft.adText);
+    setValidationError(null);
+
+    const patch: Partial<VehicleFormDraft> = {
+      adExtraction: result,
+    };
+
     if (result.askingPriceBrl !== null) {
-      setAskingPriceInput(String(Math.round(result.askingPriceBrl)));
+      patch.askingPriceInput = String(Math.round(result.askingPriceBrl));
     }
     if (result.mileageKm !== null) {
-      setMileageInput(String(result.mileageKm));
+      patch.mileageInput = String(result.mileageKm);
     }
     if (result.uf) {
-      setUf(result.uf);
+      patch.uf = result.uf;
     }
-    if (result.historyHints.singleOwner) setSingleOwner(true);
-    if (result.historyHints.dealershipService) setDealershipService(true);
-    if (result.historyHints.hasManualSpareKey) setHasManualSpareKey(true);
+    if (result.historyHints.singleOwner) patch.singleOwner = true;
+    if (result.historyHints.dealershipService) patch.revisionsUpToDate = true;
+    if (result.historyHints.hasManualSpareKey) patch.manualAndSpareKey = true;
 
     if (result.suggestedInspectionFlags.length > 0) {
-      setInspectionStatus('aprovado_com_apontamentos');
-      setInspectionFlags(result.suggestedInspectionFlags);
+      patch.inspectionStatus = 'aprovado_com_apontamentos';
+      patch.inspectionFlags = result.suggestedInspectionFlags;
     }
 
     // Tenta pré-selecionar a marca na FIPE se já tivermos o catálogo carregado
@@ -250,22 +292,28 @@ export function VehicleInputView({
       if (matchedBrand) {
         if (result.modelHint) setPendingModelHint(result.modelHint);
         if (result.modelYear) setPendingYearHint(result.modelYear);
-        setBrandCode(matchedBrand.code);
+        patch.brandCode = matchedBrand.code;
+        patch.modelCode = '';
+        patch.yearCode = '';
       }
     }
+
+    updateDraft(patch);
   }
 
   function handleInspectionStatusChange(nextStatus: InspectionStatus) {
-    setInspectionStatus(nextStatus);
     if (nextStatus === 'nao_feito' || nextStatus === 'aprovado') {
-      setInspectionFlags([]);
+      updateDraft({ inspectionStatus: nextStatus, inspectionFlags: [] });
+    } else {
+      updateDraft({ inspectionStatus: nextStatus });
     }
   }
 
   function handleToggleFlag(flag: InspectionFlag) {
-    setInspectionFlags((prev) =>
-      prev.includes(flag) ? prev.filter((item) => item !== flag) : [...prev, flag],
-    );
+    const nextFlags = draft.inspectionFlags.includes(flag)
+      ? draft.inspectionFlags.filter((item) => item !== flag)
+      : [...draft.inspectionFlags, flag];
+    updateDraft({ inspectionFlags: nextFlags });
   }
 
   function parseNumericInput(raw: string): number | null {
@@ -279,20 +327,20 @@ export function VehicleInputView({
     event.preventDefault();
     setValidationError(null);
 
-    if (!brandCode || !modelCode || !yearCode) {
+    if (!draft.brandCode || !draft.modelCode || !draft.yearCode) {
       setValidationError(
         'Escolha marca, modelo e ano na Tabela FIPE antes de calcular o valor justo.',
       );
       return;
     }
 
-    const mileageKm = parseNumericInput(mileageInput);
+    const mileageKm = parseNumericInput(draft.mileageInput);
     if (mileageKm === null || mileageKm < 0 || mileageKm > 1_500_000) {
       setValidationError('Informe uma quilometragem válida entre 0 e 1.500.000 km.');
       return;
     }
 
-    const trimmedAskingPrice = askingPriceInput.trim();
+    const trimmedAskingPrice = draft.askingPriceInput.trim();
     const askingPriceBrl = trimmedAskingPrice ? parseBrlInput(trimmedAskingPrice) : null;
     if (
       trimmedAskingPrice &&
@@ -303,30 +351,33 @@ export function VehicleInputView({
     }
 
     const showFlags =
-      inspectionStatus === 'aprovado_com_apontamentos' || inspectionStatus === 'reprovado';
+      draft.inspectionStatus === 'aprovado_com_apontamentos' ||
+      draft.inspectionStatus === 'reprovado';
 
     await onSubmitEvaluation({
-      brand_code: brandCode,
-      model_code: modelCode,
-      year_code: yearCode,
+      brand_code: draft.brandCode,
+      model_code: draft.modelCode,
+      year_code: draft.yearCode,
       asking_price_brl: askingPriceBrl,
       mileage_km: mileageKm,
-      uf,
-      condition,
+      uf: draft.uf,
+      condition: draft.condition,
       history: {
-        single_owner: singleOwner,
-        dealership_service: dealershipService,
-        has_manual_spare_key: hasManualSpareKey,
+        single_owner: draft.singleOwner,
+        dealership_service: draft.revisionsUpToDate,
+        has_manual_spare_key: draft.manualAndSpareKey,
       },
       inspection: {
-        status: inspectionStatus,
-        flags: showFlags ? inspectionFlags : [],
+        status: draft.inspectionStatus,
+        flags: showFlags ? draft.inspectionFlags : [],
       },
     });
   }
 
   const showInspectionFlags =
-    inspectionStatus === 'aprovado_com_apontamentos' || inspectionStatus === 'reprovado';
+    draft.inspectionStatus === 'aprovado_com_apontamentos' ||
+    draft.inspectionStatus === 'reprovado';
+  const hasDraftChanges = hasFormDraftData(draft);
 
   return (
     <div className="panel-enter space-y-8">
@@ -362,10 +413,10 @@ export function VehicleInputView({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'fipe'}
-            onClick={() => setActiveTab('fipe')}
+            aria-selected={draft.inputMode === 'fipe'}
+            onClick={() => updateDraft({ inputMode: 'fipe' })}
             className={`flex min-h-[44px] items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold ${
-              activeTab === 'fipe'
+              draft.inputMode === 'fipe'
                 ? 'bg-surface-bright text-primary shadow-sm ring-1 ring-outline-variant'
                 : 'text-surface-on-variant hover:text-on-background'
             }`}
@@ -377,10 +428,10 @@ export function VehicleInputView({
           <button
             type="button"
             role="tab"
-            aria-selected={activeTab === 'paste'}
-            onClick={() => setActiveTab('paste')}
+            aria-selected={draft.inputMode === 'paste'}
+            onClick={() => updateDraft({ inputMode: 'paste' })}
             className={`flex min-h-[44px] items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold ${
-              activeTab === 'paste'
+              draft.inputMode === 'paste'
                 ? 'bg-surface-bright text-primary shadow-sm ring-1 ring-outline-variant'
                 : 'text-surface-on-variant hover:text-on-background'
             }`}
@@ -390,8 +441,29 @@ export function VehicleInputView({
           </button>
         </div>
 
+        {/* Micro-instrução + Botão claro "Limpar pesquisa" */}
+        <div className="mt-4 flex flex-col gap-2.5 rounded-md border border-outline-variant/75 bg-surface-low/70 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <p className="text-xs leading-relaxed text-surface-on-variant">
+            Seus dados continuam aqui ao navegar pelas telas. Quer avaliar outro carro? Clique em{' '}
+            <strong className="font-semibold text-on-background">Limpar pesquisa</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={handleResetClick}
+            disabled={!hasDraftChanges}
+            className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded border px-3.5 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              hasDraftChanges
+                ? 'border-outline-variant bg-surface-bright text-on-background hover:border-primary hover:bg-primary-95/50 hover:text-primary'
+                : 'cursor-not-allowed border-outline-variant/60 bg-surface-low text-outline/60'
+            }`}
+          >
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Limpar pesquisa</span>
+          </button>
+        </div>
+
         {/* Bloco da aba Colar Anúncio */}
-        {activeTab === 'paste' && (
+        {draft.inputMode === 'paste' && (
           <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-4 sm:p-5 panel-enter">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="ad-text-input" className="text-sm font-semibold text-on-background">
@@ -406,8 +478,8 @@ export function VehicleInputView({
             <textarea
               id="ad-text-input"
               rows={4}
-              value={rawAdText}
-              onChange={(event) => setRawAdText(event.target.value)}
+              value={draft.adText}
+              onChange={(event) => updateDraft({ adText: event.target.value })}
               placeholder="Ex.: VW Polo 1.0 TSI Comfortline 2020/2020, 68.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 71.900"
               className="mt-2.5 w-full rounded border border-outline-variant bg-surface-bright p-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
@@ -420,7 +492,7 @@ export function VehicleInputView({
               <button
                 type="button"
                 onClick={handleParseAd}
-                disabled={!rawAdText.trim()}
+                disabled={!draft.adText.trim()}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-on hover:bg-primary-on-container disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -428,9 +500,9 @@ export function VehicleInputView({
               </button>
             </div>
 
-            {parsedAd && (
+            {draft.adExtraction && (
               <div className="mt-4 space-y-3 border-t border-outline-variant pt-4">
-                {parsedAd.hasAnyExtractedData ? (
+                {draft.adExtraction.hasAnyExtractedData ? (
                   <>
                     <div className="flex items-center gap-2 text-xs font-semibold text-success">
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -440,44 +512,44 @@ export function VehicleInputView({
                     </div>
 
                     <div className="flex flex-wrap gap-2 text-xs">
-                      {parsedAd.brandHint && (
+                      {draft.adExtraction.brandHint && (
                         <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Marca: <strong>{parsedAd.brandHint}</strong>
+                          Marca: <strong>{draft.adExtraction.brandHint}</strong>
                         </span>
                       )}
-                      {parsedAd.modelHint && (
+                      {draft.adExtraction.modelHint && (
                         <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Modelo: <strong>{parsedAd.modelHint}</strong>
+                          Modelo: <strong>{draft.adExtraction.modelHint}</strong>
                         </span>
                       )}
-                      {parsedAd.modelYear && (
+                      {draft.adExtraction.modelYear && (
                         <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Ano: <strong>{parsedAd.modelYear}</strong>
+                          Ano: <strong>{draft.adExtraction.modelYear}</strong>
                         </span>
                       )}
-                      {parsedAd.askingPriceBrl !== null && (
+                      {draft.adExtraction.askingPriceBrl !== null && (
                         <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Pedido: <strong>{formatCurrency(parsedAd.askingPriceBrl)}</strong>
+                          Pedido: <strong>{formatCurrency(draft.adExtraction.askingPriceBrl)}</strong>
                         </span>
                       )}
-                      {parsedAd.mileageKm !== null && (
+                      {draft.adExtraction.mileageKm !== null && (
                         <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          KM: <strong>{formatMileage(parsedAd.mileageKm)}</strong>
+                          KM: <strong>{formatMileage(draft.adExtraction.mileageKm)}</strong>
                         </span>
                       )}
-                      {parsedAd.uf && (
+                      {draft.adExtraction.uf && (
                         <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          UF: <strong>{parsedAd.uf}</strong>
+                          UF: <strong>{draft.adExtraction.uf}</strong>
                         </span>
                       )}
                     </div>
 
-                    {parsedAd.alerts.length > 0 && (
+                    {draft.adExtraction.alerts.length > 0 && (
                       <div className="space-y-2">
                         <p className="text-xs font-semibold text-warning">
                           Sinais de atenção encontrados no texto:
                         </p>
-                        {parsedAd.alerts.map((alert) => (
+                        {draft.adExtraction.alerts.map((alert) => (
                           <div
                             key={alert.code}
                             className={`flex items-start gap-2 rounded border p-3 text-xs ${
@@ -522,8 +594,8 @@ export function VehicleInputView({
               placeholder="Selecione a marca"
               searchPlaceholder="Filtrar marca (ex.: Fiat, VW)..."
               items={brands}
-              value={brandCode}
-              onChange={(nextCode) => setBrandCode(nextCode)}
+              value={draft.brandCode}
+              onChange={handleBrandChange}
               loading={loadingBrands}
               error={brandsError}
               onRetry={() => setBrandsReloadKey((k) => k + 1)}
@@ -532,12 +604,12 @@ export function VehicleInputView({
             <SearchableSelect
               id="fipe-model"
               label="Modelo e versão"
-              placeholder={brandCode ? 'Selecione o modelo' : 'Escolha a marca primeiro'}
+              placeholder={draft.brandCode ? 'Selecione o modelo' : 'Escolha a marca primeiro'}
               searchPlaceholder="Filtrar modelo (ex.: Polo, Onix)..."
               items={models}
-              value={modelCode}
-              onChange={(nextCode) => setModelCode(nextCode)}
-              disabled={!brandCode}
+              value={draft.modelCode}
+              onChange={handleModelChange}
+              disabled={!draft.brandCode}
               loading={loadingModels}
               error={modelsError}
               onRetry={() => setModelsReloadKey((k) => k + 1)}
@@ -546,11 +618,11 @@ export function VehicleInputView({
             <SearchableSelect
               id="fipe-year"
               label="Ano / combustível"
-              placeholder={modelCode ? 'Selecione o ano' : 'Escolha o modelo primeiro'}
+              placeholder={draft.modelCode ? 'Selecione o ano' : 'Escolha o modelo primeiro'}
               items={years}
-              value={yearCode}
-              onChange={(nextCode) => setYearCode(nextCode)}
-              disabled={!modelCode}
+              value={draft.yearCode}
+              onChange={handleYearChange}
+              disabled={!draft.modelCode}
               loading={loadingYears}
               error={yearsError}
               onRetry={() => setYearsReloadKey((k) => k + 1)}
@@ -568,7 +640,8 @@ export function VehicleInputView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="asking-price" className="text-sm font-medium text-on-background">
-                Preço pedido <span className="text-xs font-normal text-surface-on-variant">(opcional)</span>
+                Preço pedido{' '}
+                <span className="text-xs font-normal text-surface-on-variant">(opcional)</span>
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-surface-on-variant">
@@ -578,9 +651,9 @@ export function VehicleInputView({
                   id="asking-price"
                   type="text"
                   inputMode="decimal"
-                  value={askingPriceInput}
+                  value={draft.askingPriceInput}
                   onChange={(event) =>
-                    setAskingPriceInput(event.target.value.replace(/[^\d.,]/g, ''))
+                    updateDraft({ askingPriceInput: event.target.value.replace(/[^\d.,]/g, '') })
                   }
                   placeholder="71.900,00"
                   className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest py-2.5 pl-10 pr-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -600,8 +673,10 @@ export function VehicleInputView({
                 type="text"
                 inputMode="numeric"
                 required
-                value={mileageInput}
-                onChange={(event) => setMileageInput(event.target.value.replace(/[^\d.]/g, ''))}
+                value={draft.mileageInput}
+                onChange={(event) =>
+                  updateDraft({ mileageInput: event.target.value.replace(/[^\d.]/g, '') })
+                }
                 placeholder="68000"
                 className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
@@ -616,8 +691,8 @@ export function VehicleInputView({
               </label>
               <select
                 id="vehicle-uf"
-                value={uf}
-                onChange={(event) => setUf(event.target.value as UF)}
+                value={draft.uf}
+                onChange={(event) => updateDraft({ uf: event.target.value as UF })}
                 className="min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-background focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {BRAZILIAN_UFS.map((code) => (
@@ -641,13 +716,13 @@ export function VehicleInputView({
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {CONDITION_OPTIONS.map((opt) => {
-              const isSelected = condition === opt.value;
+              const isSelected = draft.condition === opt.value;
               return (
                 <button
                   key={opt.value}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setCondition(opt.value)}
+                  onClick={() => updateDraft({ condition: opt.value })}
                   className={`flex min-h-[60px] flex-col items-start justify-center rounded-md border px-3.5 py-2.5 text-left ${
                     isSelected
                       ? 'border-primary bg-primary-95 text-primary-on-container ring-1 ring-primary/30'
@@ -674,20 +749,20 @@ export function VehicleInputView({
                 {
                   id: 'single-owner',
                   label: 'Único dono',
-                  checked: singleOwner,
-                  onToggle: () => setSingleOwner((v) => !v),
+                  checked: draft.singleOwner,
+                  onToggle: () => updateDraft({ singleOwner: !draft.singleOwner }),
                 },
                 {
                   id: 'dealership-service',
                   label: 'Revisões em dia / concessionária',
-                  checked: dealershipService,
-                  onToggle: () => setDealershipService((v) => !v),
+                  checked: draft.revisionsUpToDate,
+                  onToggle: () => updateDraft({ revisionsUpToDate: !draft.revisionsUpToDate }),
                 },
                 {
                   id: 'manual-key',
                   label: 'Possui manual e chave reserva',
-                  checked: hasManualSpareKey,
-                  onToggle: () => setHasManualSpareKey((v) => !v),
+                  checked: draft.manualAndSpareKey,
+                  onToggle: () => updateDraft({ manualAndSpareKey: !draft.manualAndSpareKey }),
                 },
               ] as const
             ).map((toggle) => (
@@ -723,7 +798,7 @@ export function VehicleInputView({
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {INSPECTION_STATUS_OPTIONS.map((opt) => {
-              const isSelected = inspectionStatus === opt.value;
+              const isSelected = draft.inspectionStatus === opt.value;
               return (
                 <button
                   key={opt.value}
@@ -750,7 +825,7 @@ export function VehicleInputView({
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {INSPECTION_FLAG_OPTIONS.map((flagOpt) => {
-                  const isChecked = inspectionFlags.includes(flagOpt.value);
+                  const isChecked = draft.inspectionFlags.includes(flagOpt.value);
                   return (
                     <label
                       key={flagOpt.value}

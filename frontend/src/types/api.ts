@@ -203,6 +203,9 @@ export interface ChronicIssue {
   component: string;
   severity: ChronicSeverity;
   what_to_check: string;
+  visual_search_query?: string | null;
+  video_search_url?: string | null;
+  image_search_url?: string | null;
 }
 
 export interface DossierContent {

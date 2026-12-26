@@ -20,6 +20,18 @@ const READY_DOSSIER: DossierResponse = {
         component: 'Bicos injetores e bomba de alta',
         severity: 'alta',
         what_to_check: 'Avaliar marcha lenta a frio e histórico de combustível.',
+        visual_search_query: 'VW Polo 200 TSI bicos injetores defeito',
+        video_search_url:
+          'https://www.youtube.com/results?search_query=VW+Polo+200+TSI+bicos+injetores',
+        image_search_url:
+          'https://www.google.com/search?tbm=isch&q=VW+Polo+200+TSI+bicos+injetores',
+      },
+      {
+        component: 'Item com link inválido',
+        severity: 'baixa',
+        what_to_check: 'Testar bloqueio de URLs inseguras.',
+        video_search_url: 'javascript:alert(1)',
+        image_search_url: 'https://malicious.example.com/foto',
       },
     ],
     negotiation_tips: ['Peça notas fiscais da revisão de 60 mil km.'],
@@ -47,6 +59,22 @@ describe('AiDossierSection', () => {
     await user.click(screen.getByRole('tab', { name: /Pontos Crônicos/i }));
     expect(screen.getByText('Bicos injetores e bomba de alta')).toBeInTheDocument();
     expect(screen.getByText('Severidade alta')).toBeInTheDocument();
+
+    const videoLinks = screen.getAllByRole('link', { name: /Ver vídeos no YouTube/i });
+    const imageLinks = screen.getAllByRole('link', { name: /Ver fotos de referência/i });
+    expect(videoLinks).toHaveLength(1);
+    expect(imageLinks).toHaveLength(1);
+    expect(videoLinks[0]).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/results?search_query=VW+Polo+200+TSI+bicos+injetores',
+    );
+    expect(videoLinks[0]).toHaveAttribute('target', '_blank');
+    expect(videoLinks[0]).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(imageLinks[0]).toHaveAttribute(
+      'href',
+      'https://www.google.com/search?tbm=isch&q=VW+Polo+200+TSI+bicos+injetores',
+    );
+    expect(imageLinks[0]).toHaveAttribute('rel', 'noopener noreferrer');
 
     await user.click(screen.getByRole('tab', { name: /Dicas de Negociação/i }));
     expect(screen.getByText('Peça notas fiscais da revisão de 60 mil km.')).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeMarketUrl } from '../utils/marketLinks';
+import { isSafeMarketUrl, isSafeVisualReferenceUrl } from '../utils/marketLinks';
 
 describe('isSafeMarketUrl', () => {
   it('aceita URLs HTTPS dos portais oficiais na allowlist', () => {
@@ -16,5 +16,32 @@ describe('isSafeMarketUrl', () => {
     expect(isSafeMarketUrl('https://evil.example.com/webmotors')).toBe(false);
     expect(isSafeMarketUrl('https://www.olx.com.br.evil.com/carros')).toBe(false);
     expect(isSafeMarketUrl('nao-e-uma-url')).toBe(false);
+  });
+});
+
+describe('isSafeVisualReferenceUrl', () => {
+  it('aceita links HTTPS do YouTube e Google Imagens', () => {
+    expect(
+      isSafeVisualReferenceUrl(
+        'https://www.youtube.com/results?search_query=VW+Polo+bicos+injetores',
+      ),
+    ).toBe(true);
+    expect(
+      isSafeVisualReferenceUrl(
+        'https://www.google.com/search?tbm=isch&q=VW+Polo+bicos+injetores',
+      ),
+    ).toBe(true);
+  });
+
+  it('bloqueia javascript:, HTTP inseguro, domínios fora da allowlist e valores vazios', () => {
+    expect(isSafeVisualReferenceUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeVisualReferenceUrl('http://www.youtube.com/results?search_query=teste')).toBe(
+      false,
+    );
+    expect(isSafeVisualReferenceUrl('https://vimeo.com/12345')).toBe(false);
+    expect(isSafeVisualReferenceUrl('https://www.youtube.com.evil.com/watch')).toBe(false);
+    expect(isSafeVisualReferenceUrl(null)).toBe(false);
+    expect(isSafeVisualReferenceUrl(undefined)).toBe(false);
+    expect(isSafeVisualReferenceUrl('')).toBe(false);
   });
 });

@@ -1,6 +1,9 @@
 import type { ChecklistProgress, EvaluationResponse, SavedComparisonItem } from '../types/api';
+import { createInitialFormDraft, type VehicleFormDraft } from '../types/form';
 
 export const MAX_COMPARISON_ITEMS = 4;
+
+export const FORM_DRAFT_STORAGE_KEY = 'autojusto:form_draft:v1';
 
 const STORAGE_KEYS = {
   COMPARISONS: 'autojusto:v1:comparisons',
@@ -151,4 +154,36 @@ export function toggleChecklistItem(evaluationId: string, itemId: string): Check
 export function clearChecklistProgress(evaluationId: string): ChecklistProgress {
   safeRemoveItem(getChecklistKey(evaluationId));
   return { checkedIds: [], updatedAt: '' };
+}
+
+export function loadFormDraft(): VehicleFormDraft {
+  const initial = createInitialFormDraft();
+  try {
+    const raw = window.sessionStorage.getItem(FORM_DRAFT_STORAGE_KEY);
+    if (!raw) return initial;
+    const parsed = JSON.parse(raw) as Partial<VehicleFormDraft>;
+    return {
+      ...initial,
+      ...parsed,
+      inspectionFlags: Array.isArray(parsed.inspectionFlags) ? parsed.inspectionFlags : [],
+    };
+  } catch {
+    return initial;
+  }
+}
+
+export function saveFormDraft(draft: VehicleFormDraft): void {
+  try {
+    window.sessionStorage.setItem(FORM_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignora falhas de acesso ao sessionStorage em ambientes restritos
+  }
+}
+
+export function clearFormDraft(): void {
+  try {
+    window.sessionStorage.removeItem(FORM_DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignora falhas de acesso ao sessionStorage
+  }
 }

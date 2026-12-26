@@ -96,19 +96,42 @@ class ChronicIssueSeverity(StrEnum):
     BAIXA = "baixa"
 
 
-class ChronicIssue(BaseModel):
-    """Problema crônico conhecido e orientação prática para conferência presencial."""
+class GeminiChronicIssue(BaseModel):
+    """Schema estrito solicitado ao Gemini (somente dados textuais, sem URLs)."""
 
     component: str = Field(..., min_length=2, max_length=160)
     severity: ChronicIssueSeverity
     what_to_check: str = Field(..., min_length=5, max_length=400)
+    visual_search_query: str = Field(..., min_length=6, max_length=140)
+
+
+class ChronicIssue(BaseModel):
+    """Problema crônico conhecido enriquecido no servidor com links visuais seguros."""
+
+    component: str = Field(..., min_length=2, max_length=160)
+    severity: ChronicIssueSeverity
+    what_to_check: str = Field(..., min_length=5, max_length=400)
+    visual_search_query: str | None = Field(default=None, max_length=140)
+    video_search_url: str | None = None
+    image_search_url: str | None = None
 
 
 DossierListItem = Annotated[str, Field(min_length=3, max_length=300)]
 
 
+class GeminiDossierContent(BaseModel):
+    """Schema JSON exigido diretamente da API Gemini antes do enriquecimento de links."""
+
+    executive_summary: str = Field(..., min_length=10, max_length=1500)
+    market_history: str = Field(..., min_length=10, max_length=1500)
+    pros: list[DossierListItem] = Field(..., min_length=1, max_length=8)
+    cons: list[DossierListItem] = Field(..., min_length=1, max_length=8)
+    chronic_issues: list[GeminiChronicIssue] = Field(..., min_length=1, max_length=8)
+    negotiation_tips: list[DossierListItem] = Field(..., min_length=1, max_length=8)
+
+
 class DossierContent(BaseModel):
-    """Conteúdo estruturado do Dossiê Inteligente retornado pela IA (ou cache)."""
+    """Conteúdo estruturado do Dossiê Inteligente retornado pela API (ou cache)."""
 
     executive_summary: str = Field(..., min_length=10, max_length=1500)
     market_history: str = Field(..., min_length=10, max_length=1500)

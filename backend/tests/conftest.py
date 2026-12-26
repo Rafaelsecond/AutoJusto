@@ -44,6 +44,7 @@ def sample_dossier_content() -> DossierContent:
                 what_to_check=(
                     "Observar partida a frio, marcha lenta estável e histórico de trocas de velas."
                 ),
+                visual_search_query="VW Polo 200 TSI 2020 bicos injetores como verificar",
             ),
             ChronicIssue(
                 component="Acabamento interno de painel e portas",
