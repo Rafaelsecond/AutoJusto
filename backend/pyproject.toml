@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "avaliador-carros-usados-backend"
+version = "0.1.0"
+description = "Backend API para o Avaliador Inteligente de Veículos Usados (FIPE, análise de preço e dossiê com IA opcional)."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "sqlalchemy>=2.0.36",
+    "httpx>=0.28.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+# Integração opcional com Google Gemini para Dossiê Inteligente com IA
+ai = [
+    "google-genai>=1.0.0",
+]
+# Driver PostgreSQL para ambiente de produção
+postgres = [
+    "psycopg[binary]>=3.2.0",
+]
+# Ferramentas de teste, lint e formatação
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+exclude = [".venv", "__pycache__", ".pytest_cache", ".ruff_cache"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort (organização de imports)
+    "UP",   # pyupgrade (sintaxe moderna de Python)
+    "B",    # flake8-bugbear (armadilhas comuns)
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "B008", # permite Depends(...) padrão do FastAPI em assinaturas de rota
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
