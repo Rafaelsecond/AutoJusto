@@ -1,0 +1,243 @@
+# AutoJusto
+
+**Descubra se o preço do veículo é justo em 30 segundos.**
+
+O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de carros usados no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — e sem exigir cadastro — o comprador cruza o valor oficial da Tabela FIPE com o estado real do carro, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
+
+---
+
+## Principais Recursos do MVP
+
+- **Consulta FIPE ao vivo com cache e resiliência:** integração com a **Parallelum FIPE API v2** (primária) e fallback automático para a **BrasilAPI FIPE**, respaldados por cache local em banco de dados (7 dias para catálogo, 24h para cotações) com estratégia *stale-while-error* e histórico de tendência recente.
+- **Modo "Colar Anúncio" 100% local:** o comprador pode colar o texto de qualquer anúncio diretamente no navegador. Um parser local (Regex/heurísticas) extrai preço, ano, quilometragem e indícios de marca/modelo, além de sinalizar **palavras de alerta** (*leilão*, *sinistro*, *repasse*, *monta*, *abaixo da FIPE*, *sem garantia*) — sem enviar texto ou URLs de portais terceiros ao servidor.
+- **Motor Híbrido Explicável (`heuristic-v1`):** calcula a **Faixa Justa** (*Mínimo / Ideal / Teto*) com base na FIPE, quilometragem, conservação, histórico documentado, Laudo Cautelar e liquidez regional (UF), exibindo o **Termômetro de Oportunidade** e a **decomposição (*waterfall*)** linha a linha em `R$` e `%`.
+- **Laudo Cautelar integrado ao cálculo:** considera status (`não feito`, `aprovado`, `aprovado com apontamentos`, `reprovado`) e apontamentos objetivos (`retoque de pintura`, `motor/câmbio`, `estrutural`, `leilão`, `sinistro`, `adulteração de km`) com alertas de risco claros.
+- **Dossiê Inteligente com IA (opcional e assíncrono):** resumo executivo, histórico no mercado, prós e contras, pontos crônicos por severidade e dicas de negociação gerados via Google Gemini, com cache de **30 dias** por modelo/ano e **degradação graciosa** (o app funciona 100% mesmo sem chave de IA).
+- **Custos Iniciais Estimados:** projeta IPVA (alíquota média da UF), taxa de transferência e reserva preventiva (3% do valor) para evitar surpresas no orçamento.
+- **Checklist Interativo de Vistoria Presencial (Mobile):** lista prática para levar na visita ao carro (Documentação, Lataria/Estrutura, Mecânica/Motor, Interior/Elétrica e Test-Drive), salva localmente no aparelho e enriquecida automaticamente com os pontos crônicos do modelo.
+- **Comparador Lado a Lado + Links de Mercado:** compare de **2 a 4 veículos** salvos no navegador (`localStorage`) destacando melhor oportunidade e menor custo total, além de atalhos pré-filtrados para conferir anúncios reais em Webmotors, OLX, Mercado Livre e iCarros.
+
+---
+
+## Arquitetura em 2 Velocidades
+
+O projeto adota um **monólito modular** em Python/FastAPI no backend e uma **SPA leve** em React + TypeScript + Vite + Tailwind CSS no frontend, organizados em duas velocidades para garantir resposta instantânea no celular:
+
+```mermaid
+flowchart LR
+    UI["Frontend SPA\n(React + Vite + Tailwind)"]
+    Parser["Parser Local + localStorage\n(Anúncio, Checklist, Comparador)"]
+    API["Backend FastAPI\n(/api/v1)"]
+    V1["Velocidade 1 — Síncrona (< 300ms cache)\nFIPE + PricingEngine + Custos"]
+    V2["Velocidade 2 — Assíncrona (Sob demanda)\nDossiê IA (Gemini + Cache 30d)"]
+    DB[("SQLite (MVP) /\nPostgreSQL (Prod)")]
+
+    UI --- Parser
+    UI --> API
+    API --> V1
+    API --> V2
+    V1 --> DB
+    V2 --> DB
+```
+
+| Camada | Stack Principal | Papel |
+| :--- | :--- | :--- |
+| **Backend** | Python 3.11+ (alvo 3.14), FastAPI, Pydantic v2, SQLAlchemy 2, `httpx`, `google-genai` (opcional) | Catálogo FIPE com cache/fallback, motor explicável (`heuristic-v1`), custos iniciais, telemetria anônima e Dossiê IA. |
+| **Frontend** | React 19, TypeScript 5, Vite, Tailwind CSS, Lucide React | Interface *mobile-first*, parser local de anúncios, Termômetro, *waterfall*, checklist presencial e comparador. |
+| **Banco de Dados** | SQLite no MVP (`data/avaliador.db`) → PostgreSQL em produção | Cache FIPE, cache do Dossiê IA (30 dias) e telemetria 100% anônima (`anonymous_evaluations`). |
+
+### Documentação Técnica e Decisões Arquiteturais
+
+- [Arquitetura de Software completa](docs/arquitetura.md) — fluxos, estrutura de diretórios, contratos `/api/v1` e modelagem de dados.
+- [Design System (Stitch Reference)](docs/design-system.md) — paleta semântica, tipografia, grid responsivo e tom de voz.
+- [Guia de Uso e Manutenção](docs/guia-uso-e-manutencao.md) — guia prático para compradores, evolução do motor de preços, versionamento de prompts, atualização de IPVA, migração para PostgreSQL e glossário.
+- **ADRs (Architecture Decision Records):**
+  - [ADR 0001 — Arquitetura Monólito Modular e Stack (FastAPI + React/Vite)](docs/adr/0001-arquitetura-e-stack.md)
+  - [ADR 0002 — Motor Híbrido Explicável sem Machine Learning no MVP](docs/adr/0002-motor-hibrido-explicavel-sem-ml-no-mvp.md)
+  - [ADR 0003 — Camada de IA Assíncrona com Cache de 30 Dias e Degradação Graciosa](docs/adr/0003-camada-ia-assincrona-com-cache-e-degradacao-graciosa.md)
+
+---
+
+## Como Rodar Localmente (Windows)
+
+### Pré-requisitos
+
+- **Python 3.11+** (recomendado 3.14) disponível no `PATH`
+- **Node.js 20+** (recomendado 24) com `npm`
+- **PowerShell** (nativo no Windows)
+- *(Opcional)* **Docker Desktop** para execução em containers
+
+### Opção 1 — Execução Local (Recomendada para desenvolvimento)
+
+#### 1. Configure o ambiente com o script automatizado
+
+Na raiz do repositório, execute no PowerShell:
+
+```powershell
+# Instalação padrão (funciona 100% sem IA)
+.\scripts\setup.ps1
+
+# Ou incluindo o SDK opcional do Google Gemini ([ai])
+.\scripts\setup.ps1 -WithAI
+```
+
+O script `scripts/setup.ps1` é idempotente e faz automaticamente:
+- cria `.env` e `frontend/.env` a partir dos respectivos `.env.example` (sem sobrescrever arquivos existentes);
+- cria a pasta `data/` para o banco SQLite local;
+- cria o ambiente virtual `backend/.venv` e instala as dependências Python;
+- executa `npm install` dentro de `frontend/`.
+
+#### 2. Inicie o Backend (FastAPI)
+
+Em um terminal PowerShell na raiz do repositório:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- API disponível em: `http://localhost:8000`
+- Health check: `http://localhost:8000/api/v1/health`
+- Documentação interativa (Swagger/OpenAPI): `http://localhost:8000/docs`
+
+#### 3. Inicie o Frontend (React + Vite)
+
+Em um **segundo** terminal PowerShell na raiz do repositório:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+- Aplicação web disponível em: `http://localhost:5173`
+
+---
+
+### Opção 2 — Execução com Docker Compose
+
+Se preferir subir backend e frontend juntos em containers:
+
+```powershell
+# Opcional: garanta que .env existe (copie .env.example se quiser customizar variáveis)
+Copy-Item .env.example .env
+
+# Constrói e sobe os serviços
+docker compose up --build
+```
+
+- **Frontend:** `http://localhost:5173`
+- **Backend:** `http://localhost:8000`
+- O banco SQLite local é persistido no volume `./data:/app/data`.
+
+> **Dica (Docker com IA):** por padrão o container do backend instala apenas as dependências base. Para incluir o SDK `google-genai` na imagem, construa com `--build-arg INSTALL_EXTRAS="[ai]"` (ou configure o `build.args` em um arquivo local `docker-compose.override.yml`, que já está no `.gitignore`).
+
+---
+
+## Configurando a Camada Opcional de IA (Google Gemini)
+
+> **O AutoJusto funciona 100% sem IA configurada.** Se `GEMINI_API_KEY` ficar vazia no `.env`, toda a experiência principal — consulta FIPE, Faixa Justa, Termômetro, decomposição, alertas de risco, custos iniciais, checklist e comparador — continua operando normalmente. Apenas o cartão do Dossiê Inteligente exibe um aviso amigável de indisponibilidade temporária (*degradação graciosa*).
+
+Para ativar o **Dossiê Inteligente**:
+
+1. Instale o extra opcional de IA no backend:
+   ```powershell
+   .\scripts\setup.ps1 -WithAI
+   ```
+2. Edite o arquivo `.env` na raiz do projeto (nunca commite este arquivo):
+   ```dotenv
+   GEMINI_API_KEY=sua_chave_aqui
+   GEMINI_MODEL=gemini-2.5-flash
+   ```
+3. Reinicie o servidor backend. Você pode confirmar que a IA está ativa verificando `"ai_enabled": true` em `GET http://localhost:8000/api/v1/health`.
+
+*(Opcional)* Para ampliar o limite diário da API FIPE primária (~1.000 req/dia), você também pode informar `FIPE_API_TOKEN` no `.env` do backend. Nunca coloque chaves ou tokens em `frontend/.env`, pois variáveis `VITE_*` são públicas no navegador.
+
+---
+
+## Testes e Verificações de Qualidade
+
+### Verificação Completa (Backend + Frontend)
+
+Na raiz do repositório:
+
+```powershell
+.\scripts\check.ps1
+```
+
+Esse comando executa sequencialmente:
+1. `ruff check .` (lint Python no backend)
+2. `ruff format --check .` (formatação Python no backend)
+3. `pytest` (testes unitários e de integração do backend)
+4. `npm run lint` (lint TypeScript/React no frontend)
+5. `npm test -- --run` (testes Vitest no frontend)
+6. `npm run build` (validação de build de produção do frontend)
+
+### Executando Individualmente
+
+```powershell
+# Backend — Testes unitários e de integração (pytest)
+cd backend
+.\.venv\Scripts\pytest.exe
+
+# Backend — Lint e formatação (ruff)
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+```
+
+```powershell
+# Frontend — Testes unitários e de componentes (Vitest)
+cd frontend
+npm test -- --run
+
+# Frontend — Lint e build de produção
+npm run lint
+npm run build
+```
+
+---
+
+## Estrutura Geral do Repositório
+
+```text
+Avaliador_carros_usados/
+├── README.md                  # Visão geral e guia rápido (este arquivo)
+├── .env.example               # Modelo de variáveis de ambiente do projeto
+├── docker-compose.yml         # Ambiente integrado Backend + Frontend
+├── docs/
+│   ├── arquitetura.md         # Arquitetura detalhada, contratos API e banco
+│   ├── design-system.md       # Referência visual, cores, tipografia e voz
+│   ├── guia-uso-e-manutencao.md # Guia do comprador, manutenção e glossário
+│   └── adr/                   # Registros de decisões arquiteturais (0001–0003)
+├── scripts/
+│   ├── setup.ps1              # Setup automatizado local (Windows/PowerShell)
+│   └── check.ps1              # Rotina completa de lint, testes e build
+├── backend/                   # API FastAPI, domínio de preços/custos e testes
+│   ├── pyproject.toml         # Dependências, extras ([ai], [postgres], [dev]) e config ruff/pytest
+│   ├── Dockerfile             # Imagem Python 3.14 slim com usuário não-root
+│   ├── app/                   # api/, core/, schemas/, domain/, services/, integrations/, db/
+│   └── tests/                 # unit/ e integration/
+├── frontend/                  # SPA React + TypeScript + Vite + Tailwind CSS
+│   ├── .env.example           # Variável pública VITE_API_BASE_URL
+│   ├── Dockerfile             # Multi-stage dev (Vite) e prod (Nginx)
+│   └── src/                   # components/, data/, pages/, services/, types/, utils/
+└── data/                      # Banco SQLite local em runtime (ignorado no Git)
+```
+
+---
+
+## Privacidade (LGPD), Segurança e Aviso Ético
+
+### Privacidade e LGPD
+- **Sem cadastro obrigatório:** o uso no MVP é totalmente anônimo.
+- **Zero coleta de PII:** o sistema não solicita nem armazena nome, CPF, e-mail, telefone, placa, RENAVAM, endereço IP ou texto de anúncios colados.
+- **Dados do usuário ficam no dispositivo:** o comparador (até 4 veículos) e o checklist de vistoria presencial são salvos exclusivamente no `localStorage` do navegador.
+- **Telemetria estritamente anônima:** apenas metadados agregados da avaliação (modelo FIPE, ano, UF, km, faixa justa e veredito) são registrados em `anonymous_evaluations` para futura calibração do motor.
+
+### Segurança por Design
+- **Anti-SSRF:** o backend nunca acessa URLs fornecidas pelo usuário; o parser de anúncio roda 100% no navegador.
+- **Anti-*Prompt Injection*:** a camada de IA recebe apenas campos estruturados validados da Tabela FIPE (`fipe_code`, `brand`, `model`, `model_year`, `fuel`) — jamais texto livre de anúncios.
+- **Segredos protegidos:** `GEMINI_API_KEY` e `FIPE_API_TOKEN` residem apenas no `.env` do backend (ignorado no Git) e nunca aparecem em logs ou respostas HTTP.
+- **Proteção contra abuso:** *rate limiting* por IP (`RATE_LIMIT_PER_MINUTE=60` geral; limite mais restrito em `POST /api/v1/dossier`) e CORS restrito via `CORS_ORIGINS`. Em produção atrás de *reverse proxy* confiável, utilize a variável opcional `TRUSTED_PROXY_IPS` para resolver corretamente o IP de origem do cliente.
+
+### Aviso Ético e Limites de Responsabilidade
+> **Importante:** o **AutoJusto** é uma ferramenta de **apoio à decisão e negociação**. As estimativas de Faixa Justa, custos iniciais e o Dossiê Inteligente gerado por IA **não substituem** uma vistoria mecânica presencial feita por profissional de confiança, a consulta oficial de débitos/restrições no DETRAN/SENATRAN nem a emissão de um **Laudo Cautelar certificado**.
