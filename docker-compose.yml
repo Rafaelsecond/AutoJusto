@@ -1,0 +1,45 @@
+# ==============================================================================
+# Docker Compose — Ambiente Integrado (Backend FastAPI + Frontend React/Vite)
+# ==============================================================================
+# Uso (a partir da Fase 2, com o código de backend/ e frontend/ implementado):
+#   docker compose up --build
+#
+# Para sobrescrever configurações localmente sem versionar no Git, crie um
+# arquivo "docker-compose.override.yml" (já ignorado no .gitignore).
+# ==============================================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: avaliador-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/avaliador.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+    volumes:
+      # Persiste o banco SQLite local fora do ciclo de vida do container
+      - ./data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+    container_name: avaliador-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    depends_on:
+      - backend
+    restart: unless-stopped

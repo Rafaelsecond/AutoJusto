@@ -1,0 +1,9 @@
+# Evita enviar node_modules, artefatos de build e arquivos locais ao Docker
+node_modules/
+dist/
+.vite/
+.env
+.env.*
+!.env.example
+npm-debug.log*
+.git/
