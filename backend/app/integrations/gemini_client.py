@@ -30,11 +30,14 @@ class GeminiDossierClient:
         self,
         *,
         api_key: str | None,
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = "gemini-3.5-flash-lite",
+        fallback_models: tuple[str, ...] = ("gemini-3.1-flash-lite",),
         timeout_seconds: float = 15.0,
     ) -> None:
         self._api_key = api_key.strip() if api_key else None
         self.model_name = model_name
+        self.fallback_models = tuple(m for m in fallback_models if m and m != model_name)
+        self.last_model_used: str | None = None
         self.timeout_seconds = timeout_seconds
 
     @property
@@ -80,35 +83,50 @@ class GeminiDossierClient:
             return None
 
         prompt = self.build_prompt(vehicle)
+        candidate_models = (self.model_name, *self.fallback_models)
 
-        try:
-            client = genai.Client(api_key=self._api_key)
-            config = types.GenerateContentConfig(
-                system_instruction=_SYSTEM_INSTRUCTION,
-                temperature=0.2,
-                response_mime_type="application/json",
-                response_schema=DossierContent,
-            )
-            response = await asyncio.wait_for(
-                client.aio.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt,
-                    config=config,
-                ),
-                timeout=self.timeout_seconds,
-            )
-            raw_text = getattr(response, "text", None)
-            if not raw_text:
-                logger.warning("Resposta vazia retornada pela Gemini API.")
-                return None
-            return DossierContent.model_validate_json(raw_text)
-        except TimeoutError:
-            logger.warning("Timeout ao consultar Gemini API após %.1fs.", self.timeout_seconds)
-            return None
-        except ValidationError:
-            logger.warning("JSON retornado pela Gemini API não aderiu ao schema DossierContent.")
-            return None
-        except Exception as exc:
-            # Nunca loga a API key; registra apenas o tipo da exceção para diagnóstico seguro.
-            logger.warning("Falha ao consultar Gemini API (%s).", type(exc).__name__)
-            return None
+        client = genai.Client(api_key=self._api_key)
+        config = types.GenerateContentConfig(
+            system_instruction=_SYSTEM_INSTRUCTION,
+            temperature=0.2,
+            response_mime_type="application/json",
+            response_schema=DossierContent,
+        )
+
+        for candidate in candidate_models:
+            try:
+                response = await asyncio.wait_for(
+                    client.aio.models.generate_content(
+                        model=candidate,
+                        contents=prompt,
+                        config=config,
+                    ),
+                    timeout=self.timeout_seconds,
+                )
+                raw_text = getattr(response, "text", None)
+                if not raw_text:
+                    logger.warning("Resposta vazia retornada pela Gemini API (%s).", candidate)
+                    continue
+                validated = DossierContent.model_validate_json(raw_text)
+                self.last_model_used = candidate
+                return validated
+            except TimeoutError:
+                logger.warning(
+                    "Timeout ao consultar Gemini API (%s) após %.1fs.",
+                    candidate,
+                    self.timeout_seconds,
+                )
+            except ValidationError:
+                logger.warning(
+                    "JSON retornado pela Gemini API (%s) não aderiu ao schema DossierContent.",
+                    candidate,
+                )
+            except Exception as exc:
+                # Nunca loga a API key; registra apenas o tipo da exceção para diagnóstico seguro.
+                logger.warning(
+                    "Falha ao consultar Gemini API (%s: %s).",
+                    candidate,
+                    type(exc).__name__,
+                )
+
+        return None

@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     # Integração opcional com Google Gemini
     gemini_api_key: str | None = Field(default=None)
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     gemini_timeout_seconds: float = Field(default=15.0, gt=1.0, le=60.0)
     dossier_prompt_version: str = Field(default="v1")
 

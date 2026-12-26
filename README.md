@@ -146,7 +146,7 @@ Para ativar o **Dossiê Inteligente**:
 2. Edite o arquivo `.env` na raiz do projeto (nunca commite este arquivo):
    ```dotenv
    GEMINI_API_KEY=sua_chave_aqui
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    ```
 3. Reinicie o servidor backend. Você pode confirmar que a IA está ativa verificando `"ai_enabled": true` em `GET http://localhost:8000/api/v1/health`.
 

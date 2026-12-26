@@ -107,11 +107,14 @@ class DossierService:
         if generated is None:
             return self._unavailable_response()
 
+        model_used = getattr(self.gemini_client, "last_model_used", None) or (
+            self.gemini_client.model_name
+        )
         expires_at = now + self.cache_ttl
         payload_json = generated.model_dump_json()
 
         if cached_entry is not None:
-            cached_entry.model_used = self.gemini_client.model_name
+            cached_entry.model_used = model_used
             cached_entry.payload_json = payload_json
             cached_entry.created_at = now
             cached_entry.expires_at = expires_at
@@ -122,7 +125,7 @@ class DossierService:
                     model_year=official_vehicle.model_year,
                     fuel=fuel_key,
                     prompt_version=self.prompt_version,
-                    model_used=self.gemini_client.model_name,
+                    model_used=model_used,
                     payload_json=payload_json,
                     created_at=now,
                     expires_at=expires_at,
@@ -134,7 +137,7 @@ class DossierService:
             status="ready",
             cached=False,
             cached_until=expires_at,
-            model_used=self.gemini_client.model_name,
+            model_used=model_used,
             disclaimer=READY_DISCLAIMER,
             dossier=generated,
         )

@@ -246,7 +246,7 @@ def test_dossier_ready_and_cached_on_second_call(make_test_app: Callable[..., Fa
         assert first_body["status"] == "ready"
         assert first_body["cached"] is False
         assert first_body["cached_until"] is not None
-        assert first_body["model_used"] == "gemini-2.5-flash"
+        assert first_body["model_used"] == "gemini-3.5-flash-lite"
         assert len(first_body["dossier"]["chronic_issues"]) == 2
 
         second = client.post("/api/v1/dossier", json=payload)
