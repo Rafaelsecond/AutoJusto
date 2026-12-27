@@ -23,6 +23,12 @@ _BRASILAPI_VEHICLE_TYPE: dict[VehicleType, str] = {
     VehicleType.MOTORCYCLES: "motos",
 }
 
+# Mapeamento oficial do campo 'tipoVeiculo' da BrasilAPI (1=carro, 2=moto, 3=caminhão).
+_BRASILAPI_TIPO_VEICULO: dict[VehicleType, int] = {
+    VehicleType.CARS: 1,
+    VehicleType.MOTORCYCLES: 2,
+}
+
 # Na Tabela FIPE, veículos 0 km utilizam o ano sentinela 32000.
 FIPE_ZERO_KM_YEAR = 32000
 
@@ -353,6 +359,13 @@ class FipeClient:
                     raise VehicleNotFoundError()
             else:
                 selected = payload[0]
+
+            # Valida o tipo oficial retornado pela BrasilAPI para evitar cruzamento carro/moto.
+            raw_tipo_veiculo = selected.get("tipoVeiculo")
+            if raw_tipo_veiculo is not None and (
+                int(raw_tipo_veiculo) != _BRASILAPI_TIPO_VEICULO[vehicle_type]
+            ):
+                raise VehicleNotFoundError()
 
             price_brl = parse_brl_price(selected["valor"])
             reference_month = str(selected.get("mesReferencia", "")).strip() or "atual"

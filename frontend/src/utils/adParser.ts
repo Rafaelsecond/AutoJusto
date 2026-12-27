@@ -276,7 +276,8 @@ const ALERT_RULES: Array<{
   },
   {
     code: 'AD_MOTO_FALL',
-    regex: /\b(carenagem\s+ralada|detalhe\s+na\s+carenagem|queda|caiu\s+parada|tombou)\b/i,
+    regex:
+      /\b(carenagem\s+ralada|detalhes?\s+na\s+carenagem|caiu\s+parada|tombou|sofreu\s+queda|marcas?\s+de\s+queda|queda\s+(leve|parada|de\s+moto))\b|\bqueda\b(?!\s+(?:de\s+)?(?:pre[cç]o|valor|tabela|fipe))/i,
     severity: 'warning',
     title: 'Indício de queda ou carenagem ralada',
     message:
@@ -510,50 +511,93 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
     };
   }
 
+  // Compara a posição da primeira ocorrência (match.index) entre carro e moto,
+  // evitando que menções secundárias ("aceito CG 160 na troca" ou "aceito Biz na troca")
+  // sobrescrevam o veículo principal anunciado no início do texto.
+  type CandidateMatch = {
+    vehicleType: VehicleType;
+    index: number;
+    brand: string;
+    model: string | null;
+  };
+
+  let bestMoto: CandidateMatch | null = null;
+  let bestCar: CandidateMatch | null = null;
+
+  for (const item of MOTORCYCLE_MODEL_HINTS) {
+    const m = item.regex.exec(text);
+    if (m && (bestMoto === null || m.index < bestMoto.index)) {
+      bestMoto = { vehicleType: 'motorcycles', index: m.index, brand: item.brand, model: item.model };
+    }
+  }
+  for (const item of MOTORCYCLE_ONLY_BRANDS) {
+    const m = item.regex.exec(text);
+    if (m && (bestMoto === null || m.index < bestMoto.index)) {
+      bestMoto = {
+        vehicleType: 'motorcycles',
+        index: m.index,
+        brand: item.canonical,
+        model: bestMoto?.brand === item.canonical ? bestMoto.model : null,
+      };
+    }
+  }
+
+  for (const item of CAR_MODEL_HINTS) {
+    const m = item.regex.exec(text);
+    if (m && (bestCar === null || m.index < bestCar.index)) {
+      bestCar = { vehicleType: 'cars', index: m.index, brand: item.brand, model: item.model };
+    }
+  }
+  for (const item of CAR_ONLY_BRANDS) {
+    const m = item.regex.exec(text);
+    if (m && (bestCar === null || m.index < bestCar.index)) {
+      bestCar = {
+        vehicleType: 'cars',
+        index: m.index,
+        brand: item.canonical,
+        model: bestCar?.brand === item.canonical ? bestCar.model : null,
+      };
+    }
+  }
+
   let brandHint: string | null = null;
   let modelHint: string | null = null;
   let detectedVehicleType: VehicleType | null = null;
 
-  // 1. Checa marcas exclusivas de moto primeiro
-  for (const item of MOTORCYCLE_ONLY_BRANDS) {
-    if (item.regex.test(text)) {
-      brandHint = item.canonical;
-      detectedVehicleType = 'motorcycles';
-      break;
-    }
+  if (bestCar && bestMoto) {
+    const winner = bestCar.index <= bestMoto.index ? bestCar : bestMoto;
+    detectedVehicleType = winner.vehicleType;
+    brandHint = winner.brand;
+    modelHint = winner.model;
+  } else if (bestMoto) {
+    detectedVehicleType = 'motorcycles';
+    brandHint = bestMoto.brand;
+    modelHint = bestMoto.model;
+  } else if (bestCar) {
+    detectedVehicleType = 'cars';
+    brandHint = bestCar.brand;
+    modelHint = bestCar.model;
   }
 
-  // 2. Checa modelos populares de moto (desambigua Honda/Suzuki/BMW)
-  for (const item of MOTORCYCLE_MODEL_HINTS) {
-    if (item.regex.test(text)) {
-      modelHint = item.model;
-      if (!brandHint) brandHint = item.brand;
-      detectedVehicleType = 'motorcycles';
-      break;
-    }
-  }
-
-  // 3. Se não for moto, checa marcas exclusivas de carro e modelos de carro
-  if (!detectedVehicleType) {
-    for (const item of CAR_ONLY_BRANDS) {
+  // Se o modelo de moto foi detectado após a marca exclusiva de moto (ex.: "Yamaha Fazer"),
+  // preserva o modelo encontrado para aquela mesma marca.
+  if (detectedVehicleType === 'motorcycles' && !modelHint) {
+    for (const item of MOTORCYCLE_MODEL_HINTS) {
       if (item.regex.test(text)) {
-        brandHint = item.canonical;
-        detectedVehicleType = 'cars';
+        modelHint = item.model;
         break;
       }
     }
-
+  } else if (detectedVehicleType === 'cars' && !modelHint) {
     for (const item of CAR_MODEL_HINTS) {
       if (item.regex.test(text)) {
         modelHint = item.model;
-        if (!brandHint) brandHint = item.brand;
-        detectedVehicleType = 'cars';
         break;
       }
     }
   }
 
-  // 4. Se ainda não casou marca, checa marcas compartilhadas (Honda, Suzuki, BMW)
+  // Se ainda não casou marca, checa marcas compartilhadas (Honda, Suzuki, BMW)
   if (!brandHint) {
     for (const item of SHARED_BRANDS) {
       if (item.regex.test(text)) {
@@ -563,7 +607,7 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
     }
   }
 
-  // 5. Palavras-chave de contexto de moto (ex.: "scooter", "moto", "kit relação")
+  // Palavras-chave de contexto de moto apenas quando não detectado como carro
   if (!detectedVehicleType && MOTORCYCLE_CONTEXT_REGEX.test(text)) {
     detectedVehicleType = 'motorcycles';
   }
@@ -592,6 +636,10 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
   const flagSet = new Set<InspectionFlag>();
 
   for (const rule of ALERT_RULES) {
+    // Alertas específicos de motocicleta não devem disparar em anúncios identificados como carro
+    if (rule.code.startsWith('AD_MOTO_') && detectedVehicleType === 'cars') {
+      continue;
+    }
     const found = rule.regex.exec(text);
     if (found) {
       alerts.push({

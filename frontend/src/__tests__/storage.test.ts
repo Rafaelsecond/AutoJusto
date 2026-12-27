@@ -272,4 +272,91 @@ describe('storage utils', () => {
     expect(parseBudgetsBackup('{"budgets":[]}').ok).toBe(false);
     expect(parseBudgetsBackup('x'.repeat(MAX_BACKUP_BYTES + 10)).ok).toBe(false);
   });
+
+  it('sanitiza backup JSON malformado (sem history, verdict/severity inválidos, __proto__ e campos extras)', () => {
+    const rawMalicious = `{
+      "version": 1,
+      "__proto__": { "polluted": true },
+      "budgets": [
+        {
+          "id": "hardening-1",
+          "nickname": "Teste seguro",
+          "injectedTop": "remover",
+          "inputSnapshot": {
+            "uf": "XX",
+            "mileage_km": 42000,
+            "condition": "bom",
+            "inspection_status": "aprovado_com_apontamentos",
+            "inspection_flags": ["leilao", "flag_invalida"]
+          },
+          "evaluation": {
+            "evaluation_id": "hardening-1",
+            "extraProp": "nao-deve-passar",
+            "vehicle": {
+              "vehicle_type": "cars",
+              "fipe_code": "005509-3",
+              "brand": "Fiat",
+              "model": "Argo",
+              "model_year": 2021,
+              "fuel": "Flex",
+              "reference_month": "maio de 2026",
+              "injectedVehicleProp": 123
+            },
+            "fipe": {
+              "price_brl": 58000,
+              "source": "parallelum",
+              "cached": true,
+              "stale": false
+            },
+            "fair_price": {
+              "min_brl": 55000,
+              "ideal_brl": 58000,
+              "max_brl": 60000,
+              "engine_version": "heuristic-v1"
+            },
+            "opportunity": {
+              "asking_price_brl": 56000,
+              "delta_vs_ideal_brl": -2000,
+              "delta_vs_ideal_percent": -3.4,
+              "verdict": "veredito_inventado",
+              "label": "Fake",
+              "summary": "Fake"
+            },
+            "waterfall": [],
+            "risk_alerts": [
+              { "severity": "warning", "code": "OK", "title": "Válido", "message": "Mantido" },
+              { "severity": "hacked", "code": "BAD", "title": "Inválido", "message": "Removido" }
+            ],
+            "initial_costs": {
+              "uf": "MG",
+              "ipva_rate_percent": 4,
+              "estimated_ipva_brl": 2320,
+              "transfer_fee_brl": 350,
+              "preventive_reserve_brl": 1740,
+              "total_estimated_brl": 4410,
+              "disclaimer": "Estimativa."
+            },
+            "market_links": []
+          },
+          "dossier": null
+        }
+      ]
+    }`;
+
+    const parsed = parseBudgetsBackup(rawMalicious);
+    expect(parsed.ok).toBe(true);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    if (parsed.ok) {
+      const item = parsed.budgets[0];
+      expect(item.evaluation.fipe.history).toEqual([]);
+      expect(item.evaluation.opportunity).toBeNull();
+      expect(item.evaluation.risk_alerts).toHaveLength(1);
+      expect(item.evaluation.risk_alerts[0].severity).toBe('warning');
+      expect(item.inputSnapshot.uf).toBe('MG');
+      expect(item.inputSnapshot.inspection_flags).toEqual(['leilao']);
+      expect('extraProp' in item.evaluation).toBe(false);
+      expect('injectedVehicleProp' in item.evaluation.vehicle).toBe(false);
+    }
+  });
 });

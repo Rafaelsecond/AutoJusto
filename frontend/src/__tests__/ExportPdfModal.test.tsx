@@ -74,6 +74,7 @@ describe('ExportPdfModal', () => {
       <ExportPdfModal
         isOpen
         items={items}
+        nicknamesById={{ 'item-2': 'Civic azul particular' }}
         onClose={vi.fn()}
         onExportUnified={onExportUnified}
         onExportSingle={onExportSingle}
@@ -85,12 +86,13 @@ describe('ExportPdfModal', () => {
     expect(onExportUnified).toHaveBeenCalledTimes(1);
     expect(onExportUnified).toHaveBeenCalledWith(items);
 
-    // Desmarca o primeiro veículo -> botão passa a refletir 1 veículo
+    // Desmarca o primeiro veículo -> botão reflete 1 veículo e prévia usa o apelido do item-2
     const checkboxes = screen.getAllByRole('checkbox');
     await user.click(checkboxes[0]);
     expect(
       screen.getByRole('button', { name: /Gerar PDF unificado \(1 veículo\)/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/AutoJusto_Honda_Civic-azul-particular_/i)).toBeInTheDocument();
 
     // Remarca e alterna para Documentos Separados
     await user.click(checkboxes[0]);
@@ -101,6 +103,6 @@ describe('ExportPdfModal', () => {
 
     await user.click(singleButtons[0]);
     expect(onExportSingle).toHaveBeenCalledWith(items[0]);
-    expect(screen.getByText('Aberto ✓')).toBeInTheDocument();
+    expect(screen.getByText('Baixado ✓')).toBeInTheDocument();
   });
 });

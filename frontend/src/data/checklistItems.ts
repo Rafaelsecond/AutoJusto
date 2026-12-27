@@ -1,4 +1,20 @@
-import type { ChronicIssue, VehicleType } from '../types/api';
+import type { ChronicIssue, ChronicSeverity, VehicleType } from '../types/api';
+
+const CHRONIC_SEVERITY_ORDER: Record<ChronicSeverity, number> = {
+  alta: 0,
+  media: 1,
+  baixa: 2,
+};
+
+/**
+ * Ordenação canônica única para pontos crônicos em todo o app (Alta -> Média -> Baixa),
+ * garantindo que IDs marcados no checklist batam 100% entre tela, impressão e PDF.
+ */
+export function sortChronicIssues(issues: ChronicIssue[]): ChronicIssue[] {
+  return [...issues].sort(
+    (a, b) => (CHRONIC_SEVERITY_ORDER[a.severity] ?? 1) - (CHRONIC_SEVERITY_ORDER[b.severity] ?? 1),
+  );
+}
 
 export interface ChecklistItemDefinition {
   id: string;
@@ -297,7 +313,9 @@ export function getValidChecklistIds(
   getChecklistItemsForVehicle(vehicleType).forEach((cat) =>
     cat.items.forEach((item) => ids.add(item.id)),
   );
-  chronicIssues.forEach((issue, index) => ids.add(getChronicItemId(issue, index)));
+  sortChronicIssues(chronicIssues).forEach((issue, index) =>
+    ids.add(getChronicItemId(issue, index)),
+  );
   return ids;
 }
 

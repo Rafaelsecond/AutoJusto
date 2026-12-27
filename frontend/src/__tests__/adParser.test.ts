@@ -130,4 +130,28 @@ describe('parseAdTextLocally', () => {
     expect(codes).toContain('AD_MOTO_FALL');
     expect(result.suggestedInspectionFlags).toContain('retoque_pintura');
   });
+
+  it('prioriza o veículo principal quando o anúncio de carro menciona moto na troca', () => {
+    const argo = parseAdTextLocally(
+      'Fiat Argo Drive 1.0 2021 48.000 km R$ 58.000 - SP. Aceito moto CG 160 na troca.',
+    );
+    expect(argo.detectedVehicleType).toBe('cars');
+    expect(argo.brandHint).toBe('Fiat');
+    expect(argo.modelHint).toBe('Argo');
+
+    const civic = parseAdTextLocally(
+      'Honda Civic EXL 2020 55.000 km R$ 112.000 - RJ. Aceito Biz na troca.',
+    );
+    expect(civic.detectedVehicleType).toBe('cars');
+    expect(civic.brandHint).toBe('Honda');
+    expect(civic.modelHint).toBe('Civic');
+  });
+
+  it('não dispara alerta de queda de moto para "queda de preço" em anúncio de carro', () => {
+    const onix = parseAdTextLocally(
+      'Chevrolet Onix LT 2021 40.000 km R$ 65.000 - MG. Grande queda de preço pra vender hoje.',
+    );
+    expect(onix.detectedVehicleType).toBe('cars');
+    expect(onix.alerts.map((a) => a.code)).not.toContain('AD_MOTO_FALL');
+  });
 });

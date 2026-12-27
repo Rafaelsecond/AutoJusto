@@ -41,6 +41,13 @@ describe('isSafeVisualReferenceUrl', () => {
     );
     expect(isSafeVisualReferenceUrl('https://vimeo.com/12345')).toBe(false);
     expect(isSafeVisualReferenceUrl('https://www.youtube.com.evil.com/watch')).toBe(false);
+    // Bloqueio explícito de open redirects no Google (/url) e YouTube (/redirect)
+    expect(isSafeVisualReferenceUrl('https://www.google.com/url?q=https://evil.com')).toBe(false);
+    expect(isSafeVisualReferenceUrl('https://www.youtube.com/redirect?q=https://evil.com')).toBe(
+      false,
+    );
+    expect(isSafeVisualReferenceUrl('https://www.google.com/search?q=sem+tbm+isch')).toBe(false);
+    expect(isSafeVisualReferenceUrl('https://www.youtube.com/results')).toBe(false);
     expect(isSafeVisualReferenceUrl(null)).toBe(false);
     expect(isSafeVisualReferenceUrl(undefined)).toBe(false);
     expect(isSafeVisualReferenceUrl('')).toBe(false);

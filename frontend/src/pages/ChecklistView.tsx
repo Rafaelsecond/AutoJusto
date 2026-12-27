@@ -15,6 +15,7 @@ import {
   getChronicItemId,
   getTotalChecklistCount,
   getValidChecklistIds,
+  sortChronicIssues,
 } from '../data/checklistItems';
 import type { ChronicIssue, ChronicSeverity, EvaluationResponse } from '../types/api';
 import { formatCurrency } from '../utils/format';
@@ -58,17 +59,18 @@ export function ChecklistView({
   const vehicleType = evaluation.vehicle.vehicle_type ?? 'cars';
   const isMotorcycle = vehicleType === 'motorcycles';
   const categories = useMemo(() => getChecklistItemsForVehicle(vehicleType), [vehicleType]);
+  const sortedChronicIssues = useMemo(() => sortChronicIssues(chronicIssues), [chronicIssues]);
 
   const validItemIds = useMemo(
-    () => getValidChecklistIds(chronicIssues, vehicleType),
-    [chronicIssues, vehicleType],
+    () => getValidChecklistIds(sortedChronicIssues, vehicleType),
+    [sortedChronicIssues, vehicleType],
   );
 
   const checkedCount = useMemo(
     () => checkedIds.filter((id) => validItemIds.has(id)).length,
     [checkedIds, validItemIds],
   );
-  const totalCount = getTotalChecklistCount(chronicIssues, vehicleType);
+  const totalCount = getTotalChecklistCount(sortedChronicIssues, vehicleType);
   const progressPercent = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
 
   function handleToggle(itemId: string) {
@@ -157,7 +159,7 @@ export function ChecklistView({
       </section>
 
       {/* Pontos Crônicos injetados automaticamente do Dossiê IA */}
-      {chronicIssues.length > 0 && (
+      {sortedChronicIssues.length > 0 && (
         <section
           aria-label="Pontos crônicos específicos do modelo"
           className="rounded-lg border border-primary/30 bg-primary-95/35 p-5"
@@ -168,7 +170,7 @@ export function ChecklistView({
               Adicionado pelo Dossiê IA
             </span>
             <h2 className="text-base font-semibold text-on-background">
-              Pontos crônicos deste modelo ({chronicIssues.length})
+              Pontos crônicos deste modelo ({sortedChronicIssues.length})
             </h2>
           </div>
           <p className="mt-1 text-xs text-surface-on-variant">
@@ -176,7 +178,7 @@ export function ChecklistView({
           </p>
 
           <div className="mt-4 space-y-2.5">
-            {chronicIssues.map((issue, index) => {
+            {sortedChronicIssues.map((issue, index) => {
               const itemId = getChronicItemId(issue, index);
               const isChecked = checkedIds.includes(itemId);
               const sev = CHRONIC_SEVERITY_STYLES[issue.severity] ?? CHRONIC_SEVERITY_STYLES.media;

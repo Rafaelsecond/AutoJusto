@@ -5,6 +5,22 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 O formato segue as recomendações de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o versionamento adota [Versionamento Semântico (SemVer)](https://semver.org/lang/pt-BR/).
 
+## [0.3.1] - 2026-12-27
+
+Migração da exportação para **PDF Vetorial Nativo** com download direto, links clicáveis garantidos e rodada completa de **Quality Gate escrutinador (QA + AppSec)**.
+
+### Melhorado e Corrigido
+
+- **PDF Vetorial Real com Download Direto (`pdfGenerator.ts` com `jspdf` + `jspdf-autotable`):**
+  - Substituída a dependência do diálogo de impressão do SO por geração client-side 100% vetorial, garantindo **links `/URI` nativamente clicáveis** (YouTube, Google Imagens e portais) em qualquer navegador/leitor, texto selecionável e nome automático exato no padrão `AutoJusto_<marca>_<orcamento>_<DD-MM-AAAA>.pdf`.
+  - Seção de IA renomeada para **`3. Avaliação AutoJusto IA`**, caixinhas vetoriais desenhadas no checklist (sem quebras de colchetes), quebra de linha segura em títulos longos de pontos crônicos, respiro editorial de apelido/links e paginação `Página X de Y`.
+  - **Code-splitting dinâmico** do `jsPDF` reduzindo o bundle inicial do frontend de `888 kB` para `446 kB` (`0` warnings no Vite).
+- **Qualidade e Segurança (QA + AppSec APROVADOS):**
+  - Ordenação canônica única `sortChronicIssues` garantindo sincronização 100% dos itens marcados no Checklist entre tela e PDF.
+  - Hardening completo do importador de backup `.json` (reviver anti-*Prototype Pollution*, validação de tamanho antes de leitura e reconstrução estrita por allowlist), bloqueio de *open redirect* em `isSafeVisualReferenceUrl` e validação de `tipoVeiculo` na BrasilAPI.
+  - Precisão aprimorada em `adParser.ts` (anúncios com *"aceito moto na troca"* e *"queda de preço"*) e alinhamento da média de `9.000 km/ano` para motos.
+  - Suíte ampliada para **118 testes automatizados** (`71` backend + `47` frontend) com **0 vulnerabilidades de produção** (`npm audit --omit=dev`).
+
 ## [0.3.0] - 2026-12-26
 
 Persistência local de orçamentos (com backup `.json`) e geração de **Relatórios em PDF Editoriais** (Individual e Comparativo).

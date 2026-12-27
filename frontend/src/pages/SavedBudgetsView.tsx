@@ -23,6 +23,7 @@ import {
   VERDICT_LABELS,
 } from '../utils/format';
 import {
+  MAX_BACKUP_BYTES,
   MAX_NICKNAME_LENGTH,
   MAX_SAVED_BUDGETS,
   parseBudgetsBackup,
@@ -102,6 +103,15 @@ export function SavedBudgetsView({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+
+    // Rejeita arquivo acima do limite ANTES de carregar em memória com file.text()
+    if (file.size > MAX_BACKUP_BYTES) {
+      setBackupFeedback({
+        type: 'error',
+        message: 'O arquivo de backup ultrapassa o limite de segurança de 1 MB.',
+      });
+      return;
+    }
 
     try {
       const text = await file.text();

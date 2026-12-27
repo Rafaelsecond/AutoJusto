@@ -1,12 +1,19 @@
 import {
   BRAZILIAN_UFS,
+  type AlertSeverity,
   type ChecklistProgress,
   type ChronicSeverity,
   type DossierResponse,
   type EvaluationResponse,
+  type FipeHistoryPoint,
+  type InspectionFlag,
+  type OpportunityAnalysis,
+  type OpportunityVerdict,
+  type RiskAlert,
   type SavedComparisonItem,
   type UF,
   type VehicleType,
+  type WaterfallItem,
 } from '../types/api';
 import type { BudgetsBackupPayload, SavedBudget } from '../types/budget';
 import { createInitialFormDraft, type VehicleFormDraft } from '../types/form';
@@ -27,6 +34,23 @@ const STORAGE_KEYS = {
 } as const;
 
 const VALID_UF_SET = new Set<string>(BRAZILIAN_UFS);
+const VALID_VERDICT_SET = new Set<OpportunityVerdict>([
+  'suspeito_muito_abaixo',
+  'excelente_oportunidade',
+  'preco_justo',
+  'acima_do_mercado',
+  'caro',
+]);
+const VALID_ALERT_SEVERITY_SET = new Set<AlertSeverity>(['critical', 'warning', 'info']);
+const VALID_INSPECTION_FLAG_SET = new Set<InspectionFlag>([
+  'leilao',
+  'sinistro',
+  'estrutural',
+  'retoque_pintura',
+  'motor_cambio_obs',
+  'adulteracao_km',
+]);
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function safeGetItem(key: string): string | null {
   try {
@@ -353,6 +377,11 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function sanitizeString(value: unknown, maxLen: number, fallback = ''): string {
+  if (typeof value !== 'string') return fallback;
+  return value.trim().slice(0, maxLen);
+}
+
 function sanitizeDossier(raw: unknown): DossierResponse | null {
   if (!isPlainObject(raw)) return null;
   const status = raw.status === 'ready' || raw.status === 'unavailable' ? raw.status : null;
@@ -362,12 +391,13 @@ function sanitizeDossier(raw: unknown): DossierResponse | null {
     return {
       status: 'unavailable',
       cached: Boolean(raw.cached),
-      cached_until: typeof raw.cached_until === 'string' ? raw.cached_until : null,
-      model_used: typeof raw.model_used === 'string' ? raw.model_used : null,
-      disclaimer:
-        typeof raw.disclaimer === 'string'
-          ? raw.disclaimer
-          : 'Dossiê por IA indisponível neste registro.',
+      cached_until: typeof raw.cached_until === 'string' ? raw.cached_until.slice(0, 40) : null,
+      model_used: typeof raw.model_used === 'string' ? raw.model_used.slice(0, 80) : null,
+      disclaimer: sanitizeString(
+        raw.disclaimer,
+        400,
+        'Dossiê por IA indisponível neste registro.',
+      ),
       dossier: null,
     };
   }
@@ -376,6 +406,7 @@ function sanitizeDossier(raw: unknown): DossierResponse | null {
   const rawChronic = Array.isArray(content.chronic_issues) ? content.chronic_issues : [];
   const chronicIssues = rawChronic
     .filter((item): item is Record<string, unknown> => isPlainObject(item))
+    .slice(0, 15)
     .map((item) => {
       const severity: ChronicSeverity =
         item.severity === 'alta' || item.severity === 'media' || item.severity === 'baixa'
@@ -391,43 +422,66 @@ function sanitizeDossier(raw: unknown): DossierResponse | null {
           : null;
 
       return {
-        component: typeof item.component === 'string' ? item.component.slice(0, 180) : 'Item técnico',
+        component: sanitizeString(item.component, 180, 'Item técnico'),
         severity,
-        what_to_check:
-          typeof item.what_to_check === 'string' ? item.what_to_check.slice(0, 600) : '',
+        what_to_check: sanitizeString(item.what_to_check, 600, ''),
         visual_search_query:
           typeof item.visual_search_query === 'string'
-            ? item.visual_search_query.slice(0, 180)
+            ? item.visual_search_query.trim().slice(0, 180)
             : null,
         video_search_url: videoUrl,
         image_search_url: imageUrl,
       };
     });
 
+  const sanitizeStringList = (list: unknown): string[] =>
+    Array.isArray(list)
+      ? list
+          .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+          .slice(0, 15)
+          .map((entry) => entry.trim().slice(0, 300))
+      : [];
+
   return {
     status: 'ready',
     cached: Boolean(raw.cached),
-    cached_until: typeof raw.cached_until === 'string' ? raw.cached_until : null,
+    cached_until: typeof raw.cached_until === 'string' ? raw.cached_until.slice(0, 40) : null,
     model_used: typeof raw.model_used === 'string' ? raw.model_used.slice(0, 80) : null,
-    disclaimer:
-      typeof raw.disclaimer === 'string'
-        ? raw.disclaimer.slice(0, 400)
-        : 'Conteúdo gerado por Inteligência Artificial como apoio informativo.',
+    disclaimer: sanitizeString(
+      raw.disclaimer,
+      400,
+      'Conteúdo gerado por Inteligência Artificial como apoio informativo.',
+    ),
     dossier: {
-      executive_summary:
-        typeof content.executive_summary === 'string' ? content.executive_summary : '',
-      market_history: typeof content.market_history === 'string' ? content.market_history : '',
-      pros: Array.isArray(content.pros)
-        ? content.pros.filter((p): p is string => typeof p === 'string')
-        : [],
-      cons: Array.isArray(content.cons)
-        ? content.cons.filter((c): c is string => typeof c === 'string')
-        : [],
+      executive_summary: sanitizeString(content.executive_summary, 2000),
+      market_history: sanitizeString(content.market_history, 2000),
+      pros: sanitizeStringList(content.pros),
+      cons: sanitizeStringList(content.cons),
       chronic_issues: chronicIssues,
-      negotiation_tips: Array.isArray(content.negotiation_tips)
-        ? content.negotiation_tips.filter((t): t is string => typeof t === 'string')
-        : [],
+      negotiation_tips: sanitizeStringList(content.negotiation_tips),
     },
+  };
+}
+
+function sanitizeOpportunity(raw: unknown): OpportunityAnalysis | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.verdict !== 'string' ||
+    !VALID_VERDICT_SET.has(raw.verdict as OpportunityVerdict) ||
+    !isFiniteNumber(raw.asking_price_brl) ||
+    !isFiniteNumber(raw.delta_vs_ideal_brl) ||
+    !isFiniteNumber(raw.delta_vs_ideal_percent)
+  ) {
+    return null;
+  }
+
+  return {
+    asking_price_brl: raw.asking_price_brl,
+    delta_vs_ideal_brl: raw.delta_vs_ideal_brl,
+    delta_vs_ideal_percent: raw.delta_vs_ideal_percent,
+    verdict: raw.verdict as OpportunityVerdict,
+    label: sanitizeString(raw.label, 80),
+    summary: sanitizeString(raw.summary, 400),
   };
 }
 
@@ -448,8 +502,12 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
     typeof evalObj.evaluation_id !== 'string' ||
     !evalObj.evaluation_id.trim() ||
     typeof vehicle.brand !== 'string' ||
+    !vehicle.brand.trim() ||
     typeof vehicle.model !== 'string' ||
+    !vehicle.model.trim() ||
     !isFiniteNumber(vehicle.model_year) ||
+    vehicle.model_year < 1950 ||
+    vehicle.model_year > 2100 ||
     !isFiniteNumber(fipe.price_brl) ||
     !isFiniteNumber(fairPrice.min_brl) ||
     !isFiniteNumber(fairPrice.ideal_brl) ||
@@ -469,6 +527,65 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
   }
   const vehicleType: VehicleType = rawVehicleType === 'motorcycles' ? 'motorcycles' : 'cars';
 
+  // Reconstrução por allowlist estrita de history
+  const safeHistory: FipeHistoryPoint[] = Array.isArray(fipe.history)
+    ? fipe.history
+        .filter(
+          (point): point is Record<string, unknown> =>
+            isPlainObject(point) &&
+            typeof point.month === 'string' &&
+            isFiniteNumber(point.price_brl),
+        )
+        .slice(0, 24)
+        .map((point) => ({
+          month: sanitizeString(point.month, 40),
+          price_brl: point.price_brl as number,
+        }))
+    : [];
+
+  // Reconstrução por allowlist estrita de waterfall
+  const safeWaterfall: WaterfallItem[] = Array.isArray(evalObj.waterfall)
+    ? evalObj.waterfall
+        .filter(
+          (item): item is Record<string, unknown> =>
+            isPlainObject(item) &&
+            typeof item.code === 'string' &&
+            typeof item.label === 'string' &&
+            isFiniteNumber(item.impact_percent) &&
+            isFiniteNumber(item.impact_brl),
+        )
+        .slice(0, 20)
+        .map((item) => ({
+          code: sanitizeString(item.code, 60),
+          label: sanitizeString(item.label, 140),
+          category: sanitizeString(item.category, 40, 'other'),
+          impact_percent: item.impact_percent as number,
+          impact_brl: item.impact_brl as number,
+          explanation: sanitizeString(item.explanation, 400),
+        }))
+    : [];
+
+  // Reconstrução por allowlist estrita de risk_alerts
+  const safeRiskAlerts: RiskAlert[] = Array.isArray(evalObj.risk_alerts)
+    ? evalObj.risk_alerts
+        .filter(
+          (alert): alert is Record<string, unknown> =>
+            isPlainObject(alert) &&
+            typeof alert.severity === 'string' &&
+            VALID_ALERT_SEVERITY_SET.has(alert.severity as AlertSeverity) &&
+            typeof alert.title === 'string' &&
+            typeof alert.message === 'string',
+        )
+        .slice(0, 20)
+        .map((alert) => ({
+          severity: alert.severity as AlertSeverity,
+          code: sanitizeString(alert.code, 60, 'ALERT'),
+          title: sanitizeString(alert.title, 160),
+          message: sanitizeString(alert.message, 500),
+        }))
+    : [];
+
+  // Reconstrução por allowlist estrita de market_links
   const rawLinks = Array.isArray(evalObj.market_links) ? evalObj.market_links : [];
   const safeLinks = rawLinks
     .filter(
@@ -478,42 +595,103 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
         typeof link.url === 'string' &&
         isSafeMarketUrl(link.url),
     )
-    .map((link) => ({ portal: link.portal.slice(0, 60), url: link.url }));
+    .slice(0, 10)
+    .map((link) => ({ portal: sanitizeString(link.portal, 60), url: link.url }));
+
+  const costsUf: UF =
+    typeof initialCosts.uf === 'string' && VALID_UF_SET.has(initialCosts.uf)
+      ? (initialCosts.uf as UF)
+      : 'SP';
 
   const rawSnapshot = isPlainObject(raw.inputSnapshot) ? raw.inputSnapshot : {};
   const snapshotUf: UF =
     typeof rawSnapshot.uf === 'string' && VALID_UF_SET.has(rawSnapshot.uf)
       ? (rawSnapshot.uf as UF)
-      : typeof initialCosts.uf === 'string' && VALID_UF_SET.has(initialCosts.uf)
-        ? (initialCosts.uf as UF)
-        : 'SP';
+      : costsUf;
 
+  const safeInspectionFlags: InspectionFlag[] = Array.isArray(rawSnapshot.inspection_flags)
+    ? Array.from(
+        new Set(
+          rawSnapshot.inspection_flags.filter(
+            (flag): flag is InspectionFlag =>
+              typeof flag === 'string' && VALID_INSPECTION_FLAG_SET.has(flag as InspectionFlag),
+          ),
+        ),
+      )
+    : [];
+
+  const safeOpportunity = sanitizeOpportunity(evalObj.opportunity);
+
+  // Reconstrução 100% explícita (sem spreads irrestritos)
   const cleanEvaluation: EvaluationResponse = {
-    ...(evalObj as unknown as EvaluationResponse),
+    evaluation_id: sanitizeString(evalObj.evaluation_id, 100),
     vehicle: {
-      ...(vehicle as unknown as EvaluationResponse['vehicle']),
       vehicle_type: vehicleType,
+      fipe_code: sanitizeString(vehicle.fipe_code, 30),
+      brand: sanitizeString(vehicle.brand, 120),
+      model: sanitizeString(vehicle.model, 180),
+      model_year: Math.round(vehicle.model_year),
+      fuel: sanitizeString(vehicle.fuel, 60, 'Flex'),
+      reference_month: sanitizeString(vehicle.reference_month, 60),
     },
-    waterfall: Array.isArray(evalObj.waterfall)
-      ? (evalObj.waterfall as EvaluationResponse['waterfall'])
-      : [],
-    risk_alerts: Array.isArray(evalObj.risk_alerts)
-      ? (evalObj.risk_alerts as EvaluationResponse['risk_alerts'])
-      : [],
+    fipe: {
+      price_brl: fipe.price_brl,
+      source: sanitizeString(fipe.source, 40, 'fipe'),
+      cached: Boolean(fipe.cached),
+      stale: Boolean(fipe.stale),
+      history: safeHistory,
+      trend_percent: isFiniteNumber(fipe.trend_percent) ? fipe.trend_percent : null,
+    },
+    fair_price: {
+      min_brl: fairPrice.min_brl,
+      ideal_brl: fairPrice.ideal_brl,
+      max_brl: fairPrice.max_brl,
+      engine_version: sanitizeString(fairPrice.engine_version, 40, 'heuristic-v1'),
+    },
+    opportunity: safeOpportunity,
+    waterfall: safeWaterfall,
+    risk_alerts: safeRiskAlerts,
+    initial_costs: {
+      uf: costsUf,
+      ipva_rate_percent: isFiniteNumber(initialCosts.ipva_rate_percent)
+        ? initialCosts.ipva_rate_percent
+        : 0,
+      estimated_ipva_brl: isFiniteNumber(initialCosts.estimated_ipva_brl)
+        ? initialCosts.estimated_ipva_brl
+        : 0,
+      transfer_fee_brl: isFiniteNumber(initialCosts.transfer_fee_brl)
+        ? initialCosts.transfer_fee_brl
+        : 0,
+      preventive_reserve_brl: isFiniteNumber(initialCosts.preventive_reserve_brl)
+        ? initialCosts.preventive_reserve_brl
+        : 0,
+      total_estimated_brl: initialCosts.total_estimated_brl,
+      disclaimer: sanitizeString(
+        initialCosts.disclaimer,
+        400,
+        'Valores estimados para planejamento.',
+      ),
+    },
     market_links: safeLinks,
   };
 
-  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : evalObj.evaluation_id;
+  const id =
+    typeof raw.id === 'string' && raw.id.trim()
+      ? sanitizeString(raw.id, 100)
+      : cleanEvaluation.evaluation_id;
 
   return {
     id,
-    savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : new Date().toISOString(),
+    savedAt: typeof raw.savedAt === 'string' ? raw.savedAt.slice(0, 40) : new Date().toISOString(),
     nickname: typeof raw.nickname === 'string' ? sanitizeNickname(raw.nickname) : '',
     evaluation: cleanEvaluation,
     dossier: sanitizeDossier(raw.dossier),
     inputSnapshot: {
       vehicle_type: vehicleType,
-      mileage_km: isFiniteNumber(rawSnapshot.mileage_km) ? rawSnapshot.mileage_km : 0,
+      mileage_km:
+        isFiniteNumber(rawSnapshot.mileage_km) && rawSnapshot.mileage_km >= 0
+          ? Math.min(1_500_000, Math.round(rawSnapshot.mileage_km))
+          : 0,
       uf: snapshotUf,
       condition:
         rawSnapshot.condition === 'excelente' ||
@@ -524,7 +702,7 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
           : 'bom',
       asking_price_brl: isFiniteNumber(rawSnapshot.asking_price_brl)
         ? rawSnapshot.asking_price_brl
-        : cleanEvaluation.opportunity?.asking_price_brl ?? null,
+        : safeOpportunity?.asking_price_brl ?? null,
       inspection_status:
         rawSnapshot.inspection_status === 'nao_feito' ||
         rawSnapshot.inspection_status === 'aprovado' ||
@@ -532,9 +710,7 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
         rawSnapshot.inspection_status === 'reprovado'
           ? rawSnapshot.inspection_status
           : 'nao_feito',
-      inspection_flags: Array.isArray(rawSnapshot.inspection_flags)
-        ? (rawSnapshot.inspection_flags as SavedComparisonItem['inputSnapshot']['inspection_flags'])
-        : [],
+      inspection_flags: safeInspectionFlags,
     },
   };
 }
@@ -558,7 +734,10 @@ export function parseBudgetsBackup(rawText: string): ParseBackupResult {
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawText);
+    // Reviver defensivo: descarta chaves de prototype pollution na raiz ou aninhadas
+    parsed = JSON.parse(rawText, (key, value) =>
+      FORBIDDEN_JSON_KEYS.has(key) ? undefined : value,
+    );
   } catch {
     return {
       ok: false,

@@ -767,3 +767,42 @@ def test_sqlite_micro_migration_adds_vehicle_type_column_idempotently(tmp_path) 
             assert legacy_type == "cars"
     finally:
         engine.dispose()
+
+
+def test_dossier_rejects_vehicle_type_mismatch_without_calling_gemini(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    fake_gemini = FakeGeminiClient(configured=True, result=sample_dossier_content())
+    app = make_test_app(gemini_client=fake_gemini, gemini_api_key="fake-key")
+
+    with TestClient(app) as client:
+        # Código FIPE de carro (tipoVeiculo=1) enviado como motocicleta
+        car_as_moto = client.post(
+            "/api/v1/dossier",
+            json={
+                "vehicle_type": "motorcycles",
+                "fipe_code": "005509-3",
+                "brand": "VW - VolksWagen",
+                "model": "Polo 1.0 200 TSI Comfortline Automático",
+                "model_year": 2020,
+                "fuel": "Flex",
+            },
+        )
+        assert car_as_moto.status_code == 404
+        assert car_as_moto.json()["error"]["code"] == "VEHICLE_NOT_FOUND"
+
+        # Código FIPE de moto (tipoVeiculo=2) enviado como carro
+        moto_as_car = client.post(
+            "/api/v1/dossier",
+            json={
+                "vehicle_type": "cars",
+                "fipe_code": "811155-3",
+                "brand": "HONDA",
+                "model": "CB 500X ABS",
+                "model_year": 2022,
+                "fuel": "Gasolina",
+            },
+        )
+        assert moto_as_car.status_code == 404
+        assert moto_as_car.json()["error"]["code"] == "VEHICLE_NOT_FOUND"
+        assert fake_gemini.call_count == 0

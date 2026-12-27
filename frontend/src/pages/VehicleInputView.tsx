@@ -820,7 +820,7 @@ export function VehicleInputView({
               />
               <span className="text-xs text-surface-on-variant">
                 {isMotorcycle
-                  ? 'Comparada à média de 8.000 km/ano para motos.'
+                  ? 'Comparada à média de 9.000 km/ano para motos.'
                   : 'Comparada à média de 13.500 km/ano.'}
               </span>
             </div>

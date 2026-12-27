@@ -3,6 +3,7 @@ import {
   getChronicItemId,
   getTotalChecklistCount,
   getValidChecklistIds,
+  sortChronicIssues,
 } from '../data/checklistItems';
 import type { ChronicSeverity, SavedComparisonItem } from '../types/api';
 import type { PrintReportJob, ReportVehicleEntry } from '../types/budget';
@@ -20,12 +21,6 @@ import { isSafeMarketUrl, isSafeVisualReferenceUrl } from '../utils/marketLinks'
 interface PrintableReportProps {
   job: PrintReportJob | null;
 }
-
-const CHRONIC_ORDER: Record<ChronicSeverity, number> = {
-  alta: 0,
-  media: 1,
-  baixa: 2,
-};
 
 const CHRONIC_SEVERITY_LABEL: Record<ChronicSeverity, string> = {
   alta: 'Severidade alta',
@@ -90,11 +85,7 @@ function VehicleReportSheet({
   const safeMarketLinks = evaluation.market_links.filter((link) => isSafeMarketUrl(link.url));
 
   const readyDossier = dossier?.status === 'ready' && dossier.dossier ? dossier.dossier : null;
-  const sortedChronic = readyDossier
-    ? [...readyDossier.chronic_issues].sort(
-        (a, b) => (CHRONIC_ORDER[a.severity] ?? 1) - (CHRONIC_ORDER[b.severity] ?? 1),
-      )
-    : [];
+  const sortedChronic = readyDossier ? sortChronicIssues(readyDossier.chronic_issues) : [];
 
   const checklistCategories = getChecklistItemsForVehicle(vehicleType);
   const validChecklistIds = getValidChecklistIds(sortedChronic, vehicleType);
@@ -281,7 +272,7 @@ function VehicleReportSheet({
         <section className="mt-4 space-y-3">
           <div className="print-avoid-break">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">
-              3. Dossiê Inteligente do Modelo (IA)
+              3. Avaliação AutoJusto IA
             </h2>
             <div className="mt-2 space-y-2 rounded border border-outline-variant bg-surface-low p-3 text-xs leading-relaxed">
               <p>

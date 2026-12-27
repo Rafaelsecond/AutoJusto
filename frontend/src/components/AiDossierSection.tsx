@@ -14,6 +14,7 @@ import {
   ThumbsUp,
   Wrench,
 } from 'lucide-react';
+import { sortChronicIssues } from '../data/checklistItems';
 import type { ChronicSeverity, DossierResponse } from '../types/api';
 import { isSafeVisualReferenceUrl } from '../utils/marketLinks';
 
@@ -41,12 +42,6 @@ const SEVERITY_BADGE: Record<ChronicSeverity, { label: string; classes: string }
   },
 };
 
-const SEVERITY_ORDER: Record<ChronicSeverity, number> = {
-  alta: 0,
-  media: 1,
-  baixa: 2,
-};
-
 export function AiDossierSection({
   status,
   data,
@@ -55,11 +50,7 @@ export function AiDossierSection({
 }: AiDossierSectionProps) {
   const [activeTab, setActiveTab] = useState<DossierTab>('summary');
 
-  const sortedChronicIssues = data?.dossier
-    ? [...data.dossier.chronic_issues].sort(
-        (a, b) => (SEVERITY_ORDER[a.severity] ?? 1) - (SEVERITY_ORDER[b.severity] ?? 1),
-      )
-    : [];
+  const sortedChronicIssues = data?.dossier ? sortChronicIssues(data.dossier.chronic_issues) : [];
   const highSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'alta');
   const mediumSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'media');
   const highlightedIssues =

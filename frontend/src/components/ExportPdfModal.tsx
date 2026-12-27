@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, FileDown, Files, FileText, X } from 'lucide-react';
 import type { SavedComparisonItem } from '../types/api';
+import type { PrintReportJob } from '../types/budget';
 import { formatCurrency } from '../utils/format';
+import { buildPrintDocumentTitle } from '../utils/printReport';
 
 interface ExportPdfModalProps {
   isOpen: boolean;
   items: SavedComparisonItem[];
+  nicknamesById?: Record<string, string>;
   onClose: () => void;
   onExportUnified: (selectedItems: SavedComparisonItem[]) => void;
   onExportSingle: (item: SavedComparisonItem) => void;
@@ -16,6 +19,7 @@ type ExportMode = 'unified' | 'separate';
 export function ExportPdfModal({
   isOpen,
   items,
+  nicknamesById = {},
   onClose,
   onExportUnified,
   onExportSingle,
@@ -40,9 +44,29 @@ export function ExportPdfModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedIds.includes(item.id)),
+    [items, selectedIds],
+  );
 
-  const selectedItems = items.filter((item) => selectedIds.includes(item.id));
+  const unifiedFilenamePreview = useMemo(() => {
+    if (selectedItems.length === 0) return '';
+    const entries = selectedItems.map((item) => ({
+      id: item.id,
+      nickname: nicknamesById[item.id] ?? '',
+      evaluation: item.evaluation,
+      dossier: item.dossier ?? null,
+      inputSnapshot: item.inputSnapshot,
+      checkedChecklistIds: [],
+    }));
+    const previewJob: PrintReportJob =
+      entries.length === 1
+        ? { mode: 'single', item: entries[0], issuedAt: new Date().toISOString() }
+        : { mode: 'comparison', items: entries, issuedAt: new Date().toISOString() };
+    return `${buildPrintDocumentTitle(previewJob)}.pdf`;
+  }, [selectedItems, nicknamesById]);
+
+  if (!isOpen) return null;
 
   function toggleSelection(id: string) {
     setSelectedIds((prev) =>
@@ -78,7 +102,7 @@ export function ExportPdfModal({
               Exportar Relatório (PDF)
             </h2>
             <p className="mt-1 text-xs text-surface-on-variant">
-              Na janela de impressão do navegador, escolha <strong>Salvar como PDF</strong>.
+              Gera e baixa o arquivo PDF vetorial com links clicáveis direto no seu dispositivo.
             </p>
           </div>
           <button
@@ -190,10 +214,18 @@ export function ExportPdfModal({
           {mode === 'unified' ? (
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-surface-on-variant">
-                Gera um único PDF com o <strong>Quadro Comparativo</strong> na primeira página
-                seguido da ficha completa (FIPE, conta aberta, Dossiê IA, custos e checklist) de
-                cada veículo marcado.
+                Gera um único PDF vetorial com o <strong>Quadro Comparativo</strong> na primeira
+                página seguido da ficha completa (FIPE, conta aberta, Avaliação AutoJusto IA com
+                links clicáveis, custos e checklist) de cada veículo marcado.
               </p>
+              {unifiedFilenamePreview && (
+                <p className="rounded border border-outline-variant bg-surface-low px-3 py-2 text-xs text-surface-on-variant">
+                  Arquivo:{' '}
+                  <strong className="font-numeric break-all text-on-background">
+                    {unifiedFilenamePreview}
+                  </strong>
+                </p>
+              )}
               <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
@@ -249,7 +281,7 @@ export function ExportPdfModal({
                           {wasOpened && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-xs font-semibold text-success-on-container">
                               <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                              Aberto ✓
+                              Baixado ✓
                             </span>
                           )}
                           <button

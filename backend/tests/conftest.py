@@ -247,6 +247,7 @@ def build_default_fipe_transport(
                             "combustivel": "Gasolina",
                             "codigoFipe": "811155-3",
                             "mesReferencia": "maio de 2026",
+                            "tipoVeiculo": 2,
                         }
                     ],
                 )
@@ -269,6 +270,7 @@ def build_default_fipe_transport(
                             "combustivel": "Flex",
                             "codigoFipe": "005509-3",
                             "mesReferencia": "maio de 2026",
+                            "tipoVeiculo": 1,
                         },
                         {
                             "valor": "R$ 98.900,00",
@@ -278,6 +280,7 @@ def build_default_fipe_transport(
                             "combustivel": "Flex",
                             "codigoFipe": "005509-3",
                             "mesReferencia": "maio de 2026",
+                            "tipoVeiculo": 1,
                         },
                     ],
                 )

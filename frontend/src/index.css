@@ -66,6 +66,8 @@
   body {
     background: #FFFFFF !important;
     color: #151D21 !important;
+    overflow: visible !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

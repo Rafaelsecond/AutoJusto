@@ -29,16 +29,33 @@ export function isSafeMarketUrl(url: string): boolean {
 
 /**
  * Validação defensiva para links visuais de referência (vídeos no YouTube e fotos no Google Imagens).
- * Aceita estritamente HTTPS nos domínios permitidos.
+ * Aceita estritamente HTTPS nos endpoints oficiais de busca, bloqueando open redirects (/url, /redirect).
  */
 export function isSafeVisualReferenceUrl(url?: string | null): url is string {
   if (!url) return false;
   try {
     const parsed = new URL(url);
-    return (
-      parsed.protocol === 'https:' &&
-      ALLOWED_VISUAL_REFERENCE_HOSTS.has(parsed.hostname.toLowerCase())
-    );
+    if (parsed.protocol !== 'https:') return false;
+
+    const host = parsed.hostname.toLowerCase();
+    if (!ALLOWED_VISUAL_REFERENCE_HOSTS.has(host)) return false;
+
+    if (host === 'www.youtube.com') {
+      return (
+        parsed.pathname === '/results' &&
+        Boolean(parsed.searchParams.get('search_query')?.trim())
+      );
+    }
+
+    if (host === 'www.google.com') {
+      return (
+        parsed.pathname === '/search' &&
+        parsed.searchParams.get('tbm') === 'isch' &&
+        Boolean(parsed.searchParams.get('q')?.trim())
+      );
+    }
+
+    return false;
   } catch {
     return false;
   }

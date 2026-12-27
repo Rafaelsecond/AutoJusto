@@ -4,7 +4,11 @@ import { Header } from './components/Header';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { PageNavBar, type PageNavAction } from './components/PageNavBar';
 import { PrintableReport } from './components/PrintableReport';
-import { getTotalChecklistCount, getValidChecklistIds } from './data/checklistItems';
+import {
+  getTotalChecklistCount,
+  getValidChecklistIds,
+  sortChronicIssues,
+} from './data/checklistItems';
 import { ChecklistView } from './pages/ChecklistView';
 import { ComparatorView } from './pages/ComparatorView';
 import { EvaluationResultView } from './pages/EvaluationResultView';
@@ -20,7 +24,6 @@ import type {
 } from './types/api';
 import type { PrintReportJob, ReportVehicleEntry, SavedBudget } from './types/budget';
 import { createInitialFormDraft, type VehicleFormDraft } from './types/form';
-import { buildPrintDocumentTitle, triggerBrowserPrint } from './utils/printReport';
 import {
   clearFormDraft,
   isInComparison,
@@ -81,9 +84,8 @@ export function App() {
       : [],
   );
 
-  // Job ativo de impressão / exportação PDF
+  // Job ativo de impressão / exportação PDF (mantido também para Ctrl+P)
   const [printJob, setPrintJob] = useState<PrintReportJob | null>(null);
-  const printCleanupRef = useRef<(() => void) | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -159,16 +161,23 @@ export function App() {
   useEffect(() => {
     return () => {
       dossierAbortRef.current?.abort();
-      printCleanupRef.current?.();
     };
   }, []);
 
-  const startPrintJob = useCallback((job: PrintReportJob) => {
-    printCleanupRef.current?.();
-    setPrintJob(job);
-    const title = buildPrintDocumentTitle(job);
-    printCleanupRef.current = triggerBrowserPrint(title);
-  }, []);
+  const startPrintJob = useCallback(
+    async (job: PrintReportJob) => {
+      setPrintJob(job);
+      try {
+        // Code-splitting sob demanda: carrega jsPDF + autoTable somente quando o usuário exporta PDF
+        const { downloadPdfReport } = await import('./utils/pdfGenerator');
+        const filename = downloadPdfReport(job);
+        triggerToast(`PDF gerado: ${filename}`);
+      } catch {
+        triggerToast('Não foi possível gerar o PDF agora. Tente novamente.');
+      }
+    },
+    [triggerToast],
+  );
 
   function buildReportEntry(
     evaluation: EvaluationResponse,
@@ -398,7 +407,10 @@ export function App() {
     currentEvaluation?.vehicle.vehicle_type ?? currentInputSnapshot?.vehicle_type ?? 'cars';
 
   const chronicIssues = useMemo(
-    () => (dossierData?.status === 'ready' ? dossierData.dossier?.chronic_issues ?? [] : []),
+    () =>
+      dossierData?.status === 'ready'
+        ? sortChronicIssues(dossierData.dossier?.chronic_issues ?? [])
+        : [],
     [dossierData],
   );
   const checklistTotalCount = getTotalChecklistCount(chronicIssues, activeVehicleType);
@@ -406,6 +418,14 @@ export function App() {
     const validIds = getValidChecklistIds(chronicIssues, activeVehicleType);
     return checklistCheckedIds.filter((id) => validIds.has(id)).length;
   }, [checklistCheckedIds, chronicIssues, activeVehicleType]);
+
+  const nicknamesById = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const budget of savedBudgets) {
+      if (budget.nickname) map[budget.id] = budget.nickname;
+    }
+    return map;
+  }, [savedBudgets]);
 
   // Configuração da barra discreta ← Voltar / Avançar →
   const navConfig: { back?: PageNavAction; next?: PageNavAction; stepIndicator: string } = (() => {
@@ -583,6 +603,7 @@ export function App() {
         <ExportPdfModal
           isOpen={isExportModalOpen}
           items={comparisons}
+          nicknamesById={nicknamesById}
           onClose={() => setIsExportModalOpen(false)}
           onExportUnified={handleExportUnifiedPdf}
           onExportSingle={handleExportSingleFromComparator}
