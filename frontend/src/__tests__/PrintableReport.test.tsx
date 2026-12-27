@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrintableReport } from '../components/PrintableReport';
+import { buildPrintDocumentTitle } from '../utils/printReport';
 import type { PrintReportJob, ReportVehicleEntry } from '../types/budget';
 
 function makeEntry(
@@ -171,5 +172,46 @@ describe('PrintableReport', () => {
     expect(screen.getByTestId('printable-sheet-cmp-car')).toHaveClass('print-break-before');
     expect(screen.getByTestId('printable-sheet-cmp-moto')).toHaveClass('print-break-before');
     expect(screen.getByText(/Chassi, Carenagem e Sinais de Queda/i)).toBeInTheDocument();
+    expect(screen.getAllByText('1 alerta')).toHaveLength(2);
+  });
+
+  it('gera nome de arquivo PDF no padrão AutoJusto_marca_orcamento_data', () => {
+    const singleWithNickname: PrintReportJob = {
+      mode: 'single',
+      issuedAt: '2026-12-26T15:30:00-03:00',
+      item: makeEntry('s-1', {
+        vehicleType: 'motorcycles',
+        brand: 'YAMAHA',
+        model: 'FZ25 250 FAZER FLEX',
+        nickname: 'Fazer azul loja do centro',
+      }),
+    };
+    expect(buildPrintDocumentTitle(singleWithNickname)).toBe(
+      'AutoJusto_YAMAHA_Fazer-azul-loja-do-centro_26-12-2026',
+    );
+
+    const singleWithoutNickname: PrintReportJob = {
+      mode: 'single',
+      issuedAt: '2026-12-26T15:30:00-03:00',
+      item: makeEntry('s-2', {
+        brand: 'VW - VolksWagen',
+        model: 'Polo 1.0 200 TSI',
+      }),
+    };
+    expect(buildPrintDocumentTitle(singleWithoutNickname)).toBe(
+      'AutoJusto_VW_Polo-1-0-200-TSI-2022_26-12-2026',
+    );
+
+    const comparisonJob: PrintReportJob = {
+      mode: 'comparison',
+      issuedAt: '2026-12-26T15:30:00-03:00',
+      items: [
+        makeEntry('c-1', { brand: 'YAMAHA', model: 'FZ25' }),
+        makeEntry('c-2', { brand: 'Fiat', model: 'Argo' }),
+      ],
+    };
+    expect(buildPrintDocumentTitle(comparisonJob)).toBe(
+      'AutoJusto_YAMAHA-Fiat_Comparativo-2-veiculos_26-12-2026',
+    );
   });
 });

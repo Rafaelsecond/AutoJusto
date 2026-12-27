@@ -55,6 +55,23 @@ function toComparisonShape(entry: ReportVehicleEntry): SavedComparisonItem {
   };
 }
 
+function PrintCheckbox({ checked, accent = false }: { checked: boolean; accent?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mt-[2px] inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border text-[9px] font-bold leading-none ${
+        checked
+          ? 'border-primary bg-primary text-white'
+          : accent
+            ? 'border-primary/70 bg-white text-transparent'
+            : 'border-on-background/45 bg-white text-transparent'
+      }`}
+    >
+      ✓
+    </span>
+  );
+}
+
 function VehicleReportSheet({
   entry,
   issuedAt,
@@ -181,9 +198,12 @@ function VehicleReportSheet({
                 <span className="font-semibold text-on-background">
                   Veredito: {opportunity.label || VERDICT_LABELS[opportunity.verdict]}
                 </span>
-                <span className="ml-2 text-surface-on-variant">{opportunity.summary}</span>
+                <span className="mx-1.5 text-outline" aria-hidden="true">
+                  —
+                </span>
+                <span className="text-surface-on-variant">{opportunity.summary}</span>
               </div>
-              <span className="font-numeric font-semibold text-on-background">
+              <span className="font-numeric whitespace-nowrap font-semibold text-on-background">
                 Pedido: {formatCurrency(opportunity.asking_price_brl)} (
                 {formatSignedCurrency(opportunity.delta_vs_ideal_brl)} /{' '}
                 {formatPercent(opportunity.delta_vs_ideal_percent)})
@@ -436,17 +456,19 @@ function VehicleReportSheet({
               <h3 className="text-[11px] font-semibold text-primary-on-container">
                 Pontos crônicos do Dossiê IA
               </h3>
-              <ul className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+              <ul className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] leading-snug">
                 {sortedChronic.map((issue, idx) => {
                   const id = getChronicItemId(issue, idx);
                   const checked = checkedSet.has(id);
                   return (
-                    <li key={id} className="flex items-start gap-1.5">
-                      <span className="font-numeric font-semibold text-primary">
-                        {checked ? '[✓]' : '[ ]'}
-                      </span>
-                      <span>
-                        <strong>{issue.component}</strong> — {issue.what_to_check}
+                    <li key={id} className="flex items-start gap-2">
+                      <PrintCheckbox checked={checked} accent />
+                      <span className="min-w-0 flex-1">
+                        <strong className="text-on-background">{issue.component}</strong>{' '}
+                        <span className="text-[10px] font-medium text-primary-on-container">
+                          ({CHRONIC_SEVERITY_LABEL[issue.severity] ?? 'Severidade média'})
+                        </span>{' '}
+                        — <span className="text-surface-on-variant">{issue.what_to_check}</span>
                       </span>
                     </li>
                   );
@@ -461,15 +483,13 @@ function VehicleReportSheet({
               className="rounded border border-outline-variant p-2.5 print-avoid-break"
             >
               <h3 className="text-[11px] font-semibold text-on-background">{category.title}</h3>
-              <ul className="mt-1.5 space-y-1 text-[11px] text-surface-on-variant">
+              <ul className="mt-1.5 space-y-1.5 text-[11px] leading-snug text-surface-on-variant">
                 {category.items.map((item) => {
                   const checked = checkedSet.has(item.id);
                   return (
-                    <li key={item.id} className="flex items-start gap-1.5">
-                      <span className="font-numeric font-semibold text-on-background">
-                        {checked ? '[✓]' : '[ ]'}
-                      </span>
-                      <span>{item.label}</span>
+                    <li key={item.id} className="flex items-start gap-2">
+                      <PrintCheckbox checked={checked} />
+                      <span className="min-w-0 flex-1">{item.label}</span>
                     </li>
                   );
                 })}
@@ -650,11 +670,13 @@ export function PrintableReport({ job }: PrintableReportProps) {
                 const critical = entry.evaluation.risk_alerts.filter(
                   (a) => a.severity === 'critical',
                 ).length;
+                const alertWord = count === 1 ? 'alerta' : 'alertas';
+                const criticalWord = critical === 1 ? 'crítico' : 'críticos';
                 return (
                   <td key={entry.id} className="px-2.5 py-2">
                     {count === 0
                       ? 'Nenhum alerta'
-                      : `${count} alerta(s)${critical > 0 ? ` (${critical} crítico)` : ''}`}
+                      : `${count} ${alertWord}${critical > 0 ? ` (${critical} ${criticalWord})` : ''}`}
                   </td>
                 );
               })}
