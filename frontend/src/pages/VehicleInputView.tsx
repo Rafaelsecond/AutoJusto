@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { InfoPopover } from '../components/InfoPopover';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { api, ApiClientError } from '../services/api';
 import {
@@ -445,35 +446,30 @@ export function VehicleInputView({
   const hasDraftChanges = hasFormDraftData(draft);
 
   return (
-    <div className="panel-enter space-y-8">
-      {/* Hero editorial claro */}
-      <section className="mx-auto max-w-3xl text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-95 px-3 py-1 text-xs font-semibold text-primary-on-container">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          Conta aberta e transparente na hora
-        </span>
-
-        <h1 className="mt-3 font-display text-[32px] font-semibold leading-[38px] tracking-tight text-on-background sm:text-[44px] sm:leading-[50px]">
-          Descubra se o preço do veículo é justo em 30 segundos
-        </h1>
-
-        <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-surface-on-variant">
-          Cruzamos a Tabela FIPE oficial com quilometragem, estado de conservação e laudo cautelar
-          para você saber quanto vale pagar em carros e motos, com total transparência.
-        </p>
-      </section>
+    <div className="panel-enter space-y-6">
+      {/* Título acessível sem empurrar os controles abaixo da dobra no smartphone */}
+      <h1 className="sr-only">Descubra o preço em 30 segundos</h1>
 
       {/* Card principal do formulário */}
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="mx-auto max-w-4xl rounded-lg border border-outline-variant bg-surface-bright p-5 sm:p-7"
+        className="mx-auto max-w-4xl rounded-lg border border-outline-variant bg-surface-bright p-4 sm:p-7"
       >
-        {/* Seletor segmentado Carros | Motos */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-surface-on-variant">
-            Tipo de veículo
-          </span>
+        {/* Seletor segmentado Carros | Motos + InfoPopover discreto */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-surface-on-variant">
+              Tipo de veículo
+            </span>
+            <InfoPopover label="Sobre a avaliação do AutoJusto" align="left">
+              <p>
+                Cruzamos a Tabela FIPE oficial com quilometragem, estado de conservação e laudo
+                cautelar para você saber quanto vale pagar em carros e motos, com total
+                transparência.
+              </p>
+            </InfoPopover>
+          </div>
           <div
             role="group"
             aria-label="Tipo de veículo"
@@ -513,14 +509,14 @@ export function VehicleInputView({
         <div
           role="tablist"
           aria-label="Forma de informar o veículo"
-          className="mt-4 grid grid-cols-1 gap-2 rounded-md bg-surface-low p-1.5 sm:grid-cols-2"
+          className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-md bg-surface-low p-1.5"
         >
           <button
             type="button"
             role="tab"
             aria-selected={draft.inputMode === 'fipe'}
             onClick={() => updateDraft({ inputMode: 'fipe' })}
-            className={`flex min-h-[44px] items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold ${
+            className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-semibold sm:text-sm ${
               draft.inputMode === 'fipe'
                 ? 'bg-surface-bright text-primary shadow-sm ring-1 ring-outline-variant'
                 : 'text-surface-on-variant hover:text-on-background'
@@ -535,7 +531,7 @@ export function VehicleInputView({
             role="tab"
             aria-selected={draft.inputMode === 'paste'}
             onClick={() => updateDraft({ inputMode: 'paste' })}
-            className={`flex min-h-[44px] items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold ${
+            className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-semibold sm:text-sm ${
               draft.inputMode === 'paste'
                 ? 'bg-surface-bright text-primary shadow-sm ring-1 ring-outline-variant'
                 : 'text-surface-on-variant hover:text-on-background'
@@ -546,30 +542,9 @@ export function VehicleInputView({
           </button>
         </div>
 
-        {/* Micro-instrução + Botão claro "Limpar pesquisa" */}
-        <div className="mt-4 flex flex-col gap-2.5 rounded-md border border-outline-variant/75 bg-surface-low/70 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <p className="text-xs leading-relaxed text-surface-on-variant">
-            Seus dados continuam aqui ao navegar pelas telas. Quer avaliar outro veículo? Clique em{' '}
-            <strong className="font-semibold text-on-background">Limpar pesquisa</strong>.
-          </p>
-          <button
-            type="button"
-            onClick={handleResetClick}
-            disabled={!hasDraftChanges}
-            className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded border px-3.5 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-              hasDraftChanges
-                ? 'border-outline-variant bg-surface-bright text-on-background hover:border-primary hover:bg-primary-95/50 hover:text-primary'
-                : 'cursor-not-allowed border-outline-variant/60 bg-surface-low text-outline/60'
-            }`}
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Limpar pesquisa</span>
-          </button>
-        </div>
-
         {/* Bloco da aba Colar Anúncio */}
         {draft.inputMode === 'paste' && (
-          <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-4 sm:p-5 panel-enter">
+          <div className="mt-4 rounded-md border border-outline-variant bg-surface-low p-4 sm:p-5 panel-enter">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="ad-text-input" className="text-sm font-semibold text-on-background">
                 Cole o texto do anúncio (OLX, Webmotors, Moto.com, WhatsApp...)
@@ -726,10 +701,41 @@ export function VehicleInputView({
         )}
 
         {/* 1. Seleção do Veículo na Tabela FIPE */}
-        <fieldset className="mt-6 space-y-4">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
-            1. {isMotorcycle ? 'Qual é a moto? (Tabela FIPE Motos)' : 'Qual é o veículo? (Tabela FIPE)'}
-          </legend>
+        <fieldset className="mt-4 space-y-3.5 sm:mt-5 sm:space-y-4">
+          <legend className="sr-only">1. Qual é o veículo? (Tabela FIPE)</legend>
+
+          <div className="flex items-center justify-between gap-2">
+            <span
+              aria-hidden="true"
+              className="min-w-0 text-[11px] font-semibold uppercase leading-tight tracking-wide text-surface-on-variant sm:text-sm"
+            >
+              1. Qual é o veículo? (Tabela FIPE)
+            </span>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={handleResetClick}
+                disabled={!hasDraftChanges}
+                className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[36px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
+                  hasDraftChanges
+                    ? 'border-outline-variant bg-surface-bright text-on-background hover:border-primary hover:bg-primary-95/50 hover:text-primary'
+                    : 'cursor-not-allowed border-outline-variant/60 bg-surface-low text-outline/60'
+                }`}
+              >
+                <RotateCcw className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span>Limpar pesquisa</span>
+              </button>
+
+              <InfoPopover label="Como funciona a limpeza da pesquisa" align="right">
+                <p>
+                  Seus dados continuam salvos ao navegar entre as telas. Toque em{' '}
+                  <strong className="font-semibold text-on-background">Limpar pesquisa</strong> para
+                  começar outro veículo.
+                </p>
+              </InfoPopover>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <SearchableSelect

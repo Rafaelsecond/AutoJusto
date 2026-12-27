@@ -1,5 +1,5 @@
 import { Award, Bike, Car, Eye, FileDown, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react';
-import type { SavedComparisonItem } from '../types/api';
+import type { EvaluationResponse, SavedComparisonItem } from '../types/api';
 import { findBestOpportunityId, findLowestInitialCostsId } from '../utils/comparator';
 import {
   formatCurrency,
@@ -11,6 +11,9 @@ import { MAX_COMPARISON_ITEMS } from '../utils/storage';
 
 interface ComparatorViewProps {
   items: SavedComparisonItem[];
+  currentEvaluation?: EvaluationResponse | null;
+  currentEvaluationInComparator?: boolean;
+  onAddCurrentEvaluation?: () => void;
   onOpenEvaluation: (item: SavedComparisonItem) => void;
   onRemoveItem: (evaluationId: string) => void;
   onNewEvaluation: () => void;
@@ -19,6 +22,9 @@ interface ComparatorViewProps {
 
 export function ComparatorView({
   items,
+  currentEvaluation = null,
+  currentEvaluationInComparator = false,
+  onAddCurrentEvaluation,
   onOpenEvaluation,
   onRemoveItem,
   onNewEvaluation,
@@ -26,6 +32,12 @@ export function ComparatorView({
 }: ComparatorViewProps) {
   const bestOpportunityId = findBestOpportunityId(items);
   const lowestCostId = findLowestInitialCostsId(items);
+  const limitReached = items.length >= MAX_COMPARISON_ITEMS;
+  const hasUnaddedCurrentEvaluation = Boolean(currentEvaluation && !currentEvaluationInComparator);
+  const canAddCurrentEvaluation = Boolean(
+    hasUnaddedCurrentEvaluation && onAddCurrentEvaluation && !limitReached,
+  );
+  const currentIsMoto = (currentEvaluation?.vehicle.vehicle_type ?? 'cars') === 'motorcycles';
 
   return (
     <div className="panel-enter space-y-6">
@@ -54,7 +66,7 @@ export function ComparatorView({
             </button>
           )}
 
-          {items.length < MAX_COMPARISON_ITEMS && (
+          {!limitReached && (
             <button
               type="button"
               onClick={onNewEvaluation}
@@ -66,6 +78,53 @@ export function ComparatorView({
           )}
         </div>
       </div>
+
+      {/* Atalho para adicionar o veículo do laudo atual sem precisar voltar de tela */}
+      {hasUnaddedCurrentEvaluation && currentEvaluation && (
+        <section
+          aria-label="Adicionar veículo do laudo atual ao comparador"
+          className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary-95/55 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-bright text-primary shadow-sm ring-1 ring-primary/20">
+              {currentIsMoto ? (
+                <Bike className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Car className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                Laudo atual pronto para comparar
+              </p>
+              <p className="truncate font-display text-lg font-semibold text-on-background">
+                {currentEvaluation.vehicle.brand} {currentEvaluation.vehicle.model}{' '}
+                <span className="font-numeric text-sm font-medium text-surface-on-variant">
+                  ({currentEvaluation.vehicle.model_year})
+                </span>
+              </p>
+              <p className="text-xs text-surface-on-variant">
+                Valor ideal estimado:{' '}
+                <strong className="font-numeric font-semibold text-primary-on-container">
+                  {formatCurrency(currentEvaluation.fair_price.ideal_brl)}
+                </strong>
+                {limitReached && ' · Limite de 4/4 atingido — remova um veículo abaixo para incluir este.'}
+              </p>
+            </div>
+          </div>
+
+          {canAddCurrentEvaluation && (
+            <button
+              type="button"
+              onClick={onAddCurrentEvaluation}
+              className="inline-flex min-h-[42px] w-full shrink-0 items-center justify-center gap-1.5 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Adicionar ao comparador</span>
+            </button>
+          )}
+        </section>
+      )}
 
       {/* Estado vazio / menos de 2 veículos */}
       {items.length < 2 && (
@@ -79,9 +138,11 @@ export function ComparatorView({
               : 'Falta só mais 1 veículo para comparar'}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-surface-on-variant">
-            {items.length === 0
-              ? 'Avalie um veículo e clique em "+ Adicionar ao Comparador" para começar a montar sua lista lado a lado.'
-              : 'Você já salvou 1 veículo. Avalie pelo menos mais uma opção para comparar faixa justa, alertas e custos iniciais lado a lado.'}
+            {canAddCurrentEvaluation
+              ? 'Você já tem um laudo aberto acima — adicione-o ao comparador com um toque ou avalie outro veículo para colocar opções lado a lado.'
+              : items.length === 0
+                ? 'Avalie um veículo e clique em "+ Adicionar ao comparador" para começar a montar sua lista lado a lado.'
+                : 'Você já salvou 1 veículo. Avalie pelo menos mais uma opção para comparar faixa justa, alertas e custos iniciais lado a lado.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <button

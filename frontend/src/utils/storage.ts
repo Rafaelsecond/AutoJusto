@@ -741,7 +741,8 @@ export function parseBudgetsBackup(rawText: string): ParseBackupResult {
   } catch {
     return {
       ok: false,
-      error: 'O arquivo não é um JSON válido. Escolha um backup gerado pelo AutoJusto.',
+      error:
+        'Não foi possível ler este arquivo. Escolha um arquivo de backup salvo pelo AutoJusto.',
     };
   }
 

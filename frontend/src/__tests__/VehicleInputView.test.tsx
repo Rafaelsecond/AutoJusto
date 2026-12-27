@@ -52,7 +52,7 @@ describe('VehicleInputView', () => {
     });
   });
 
-  it('exibe o título exato aprovado e permite alternar para a aba Colar Anúncio', async () => {
+  it('exibe tela limpa sem Hero longo, abre InfoPopover sob demanda e alterna para Colar Anúncio', async () => {
     const user = userEvent.setup();
 
     render(
@@ -66,12 +66,20 @@ describe('VehicleInputView', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Descubra se o preço do veículo é justo em 30 segundos',
+        name: 'Descubra o preço em 30 segundos',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/sem cadastro/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cruzamos a Tabela FIPE oficial/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Preço pedido/i)).toHaveAttribute('placeholder', '0,00');
     expect(screen.getByLabelText(/Quilometragem/i)).toHaveAttribute('placeholder', '0');
+
+    const infoButton = screen.getByRole('button', { name: /Sobre a avaliação do AutoJusto/i });
+    await user.click(infoButton);
+    expect(screen.getByText(/Cruzamos a Tabela FIPE oficial/i)).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(/Cruzamos a Tabela FIPE oficial/i)).not.toBeInTheDocument();
 
     const pasteTab = screen.getByRole('tab', { name: /Colar Anúncio/i });
     await user.click(pasteTab);
@@ -190,6 +198,7 @@ describe('VehicleInputView', () => {
     expect(screen.getByLabelText(/Preço pedido/i)).toHaveValue('19.500');
     expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('24000');
     expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue('PR');
+    expect(screen.getByText('1. Qual é o veículo? (Tabela FIPE)', { selector: 'legend' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Avaliar moto/i })).toBeInTheDocument();
   });
 });

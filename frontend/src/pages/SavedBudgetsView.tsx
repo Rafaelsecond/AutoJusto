@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { InfoPopover } from '../components/InfoPopover';
 import type { SavedBudget } from '../types/budget';
 import {
   formatCurrency,
@@ -95,7 +96,7 @@ export function SavedBudgetsView({
 
     setBackupFeedback({
       type: 'success',
-      message: `Backup com ${budgets.length} ${budgets.length === 1 ? 'orçamento' : 'orçamentos'} exportado em JSON.`,
+      message: `Backup com ${budgets.length} ${budgets.length === 1 ? 'orçamento' : 'orçamentos'} salvo no seu aparelho.`,
     });
   }
 
@@ -145,7 +146,8 @@ export function SavedBudgetsView({
     } catch {
       setBackupFeedback({
         type: 'error',
-        message: 'Não foi possível ler o arquivo selecionado. Confira se é um backup .json válido.',
+        message:
+          'Não foi possível ler o arquivo selecionado. Escolha um arquivo de backup salvo pelo AutoJusto.',
       });
     }
   }
@@ -161,12 +163,12 @@ export function SavedBudgetsView({
             Suas pesquisas salvas no navegador
           </h1>
           <p className="mt-1.5 text-sm text-surface-on-variant">
-            Guarde veículos que chamou a atenção, dê apelidos para lembrar da loja e leve ou importe
-            seu backup em JSON quando quiser.
+            Guarde os veículos que chamaram atenção, dê apelidos para lembrar da loja e faça uma
+            cópia de segurança quando quiser.
           </p>
         </div>
 
-        {/* Barra de utilidades: Backup JSON */}
+        {/* Barra de utilidades estilo WhatsApp: Fazer backup / Restaurar backup + InfoPopover (!) */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -175,7 +177,7 @@ export function SavedBudgetsView({
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded border border-outline-variant bg-surface-bright px-3.5 py-2 text-xs font-semibold text-on-background hover:border-primary hover:bg-primary-95/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Exportar backup (.json)</span>
+            <span>Fazer backup</span>
           </button>
 
           <input
@@ -184,7 +186,7 @@ export function SavedBudgetsView({
             accept=".json,application/json"
             onChange={handleImportFile}
             className="sr-only"
-            aria-label="Selecionar arquivo de backup JSON"
+            aria-label="Selecionar arquivo de backup do AutoJusto"
           />
           <button
             type="button"
@@ -192,8 +194,22 @@ export function SavedBudgetsView({
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded border border-outline-variant bg-surface-bright px-3.5 py-2 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-95/40"
           >
             <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Importar backup</span>
+            <span>Restaurar backup</span>
           </button>
+
+          <InfoPopover label="Como funciona o backup de orçamentos" align="right">
+            <p>
+              O backup salva seus orçamentos em um arquivo leve no seu aparelho para guardar ou
+              levar para outro celular ou computador.
+            </p>
+            <p>
+              Para restaurar, escolha o arquivo salvo anteriormente (formato técnico{' '}
+              <code className="font-numeric rounded bg-surface-low px-1 py-0.5 text-[11px] text-on-background">
+                .json
+              </code>{' '}
+              gerado pelo AutoJusto, sem dados pessoais).
+            </p>
+          </InfoPopover>
         </div>
       </div>
 

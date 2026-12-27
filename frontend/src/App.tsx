@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { PageNavBar, type PageNavAction } from './components/PageNavBar';
 import { PrintableReport } from './components/PrintableReport';
+import { WelcomeSplash } from './components/WelcomeSplash';
 import {
   getTotalChecklistCount,
   getValidChecklistIds,
@@ -49,9 +50,27 @@ import {
   updateComparisonDossier,
 } from './utils/storage';
 
+const SPLASH_SEEN_KEY = 'autojusto:splash_seen:v1';
+const INITIAL_SPLASH_MS = 2300;
+const REPEAT_SPLASH_MS = 1250;
+
+function getInitialSplashDuration(): number {
+  try {
+    const alreadySeen = window.sessionStorage.getItem(SPLASH_SEEN_KEY) === '1';
+    window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
+    return alreadySeen ? REPEAT_SPLASH_MS : INITIAL_SPLASH_MS;
+  } catch {
+    return INITIAL_SPLASH_MS;
+  }
+}
+
 export function App() {
   const initialStored = useMemo(() => loadLastEvaluation(), []);
 
+  const [splashTrigger, setSplashTrigger] = useState<{ id: number; durationMs: number }>(() => ({
+    id: 1,
+    durationMs: getInitialSplashDuration(),
+  }));
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -401,10 +420,10 @@ export function App() {
     });
   }
 
-  function navigateTo(view: AppView) {
+  const navigateTo = useCallback((view: AppView) => {
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  }, []);
 
   const activeVehicleType =
     currentEvaluation?.vehicle.vehicle_type ?? currentInputSnapshot?.vehicle_type ?? 'cars';
@@ -431,7 +450,12 @@ export function App() {
   }, [savedBudgets]);
 
   // Configuração da barra discreta ← Voltar / Avançar →
-  const navConfig: { back?: PageNavAction; next?: PageNavAction; stepIndicator: string } = (() => {
+  const navConfig: {
+    back?: PageNavAction;
+    next?: PageNavAction;
+    stepIndicator: string;
+    compactStepIndicator?: string;
+  } = (() => {
     switch (currentView) {
       case 'input':
         return {
@@ -442,18 +466,21 @@ export function App() {
               ? { label: 'Avançar para comparador', onClick: () => navigateTo('comparator') }
               : { label: 'Avançar para o laudo', disabled: true },
           stepIndicator: 'Etapa 1 de 4 · Entrada',
+          compactStepIndicator: 'Etapa 1 de 4 · Entrada',
         };
       case 'result':
         return {
           back: { label: 'Voltar para a entrada', onClick: () => navigateTo('input') },
           next: { label: 'Avançar para o checklist', onClick: () => navigateTo('checklist') },
           stepIndicator: 'Etapa 2 de 4 · Laudo Inteligente',
+          compactStepIndicator: 'Etapa 2 de 4 · Laudo',
         };
       case 'checklist':
         return {
           back: { label: 'Voltar para o laudo', onClick: () => navigateTo('result') },
           next: { label: 'Avançar para o comparador', onClick: () => navigateTo('comparator') },
           stepIndicator: 'Etapa 3 de 4 · Checklist Presencial',
+          compactStepIndicator: 'Etapa 3 de 4 · Checklist',
         };
       case 'comparator':
         return {
@@ -462,6 +489,7 @@ export function App() {
             : { label: 'Voltar para a entrada', onClick: () => navigateTo('input') },
           next: { label: 'Nova avaliação', onClick: () => navigateTo('input') },
           stepIndicator: 'Etapa 4 de 4 · Comparador',
+          compactStepIndicator: 'Etapa 4 de 4 · Comparador',
         };
       case 'budgets':
         return {
@@ -470,9 +498,15 @@ export function App() {
             : { label: 'Voltar para a entrada', onClick: () => navigateTo('input') },
           next: { label: 'Ir para o comparador', onClick: () => navigateTo('comparator') },
           stepIndicator: 'Meus Orçamentos salvos',
+          compactStepIndicator: 'Orçamentos salvos',
         };
     }
   })();
+
+  const handleNavigateHome = useCallback(() => {
+    navigateTo('input');
+    setSplashTrigger((prev) => ({ id: prev.id + 1, durationMs: REPEAT_SPLASH_MS }));
+  }, [navigateTo]);
 
   const activeInComparator = currentEvaluation
     ? isInComparison(currentEvaluation.evaluation_id, comparisons)
@@ -488,23 +522,27 @@ export function App() {
 
   return (
     <>
+      <WelcomeSplash key={splashTrigger.id} durationMs={splashTrigger.durationMs} />
       <div className="flex min-h-screen flex-col bg-background text-on-background no-print">
-        <Header
-          currentView={currentView}
-          comparisonCount={comparisons.length}
-          savedBudgetsCount={savedBudgets.length}
-          onNavigateHome={() => navigateTo('input')}
-          onOpenBudgets={() => navigateTo('budgets')}
-          onOpenComparator={() => navigateTo('comparator')}
-          onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
-        />
-
-        <main className="mx-auto w-full max-w-content flex-1 px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
+        <div className="sticky top-0 z-30 no-print">
+          <Header
+            currentView={currentView}
+            comparisonCount={comparisons.length}
+            savedBudgetsCount={savedBudgets.length}
+            onNavigateHome={handleNavigateHome}
+            onOpenBudgets={() => navigateTo('budgets')}
+            onOpenComparator={() => navigateTo('comparator')}
+            onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
+          />
           <PageNavBar
             back={navConfig.back}
             next={navConfig.next}
             stepIndicator={navConfig.stepIndicator}
+            compactStepIndicator={navConfig.compactStepIndicator}
           />
+        </div>
+
+        <main className="mx-auto w-full max-w-content flex-1 px-4 pb-12 pt-4 sm:px-6 sm:pt-5">
 
           {toastMessage && (
             <div
@@ -566,6 +604,9 @@ export function App() {
           {currentView === 'comparator' && (
             <ComparatorView
               items={comparisons}
+              currentEvaluation={currentEvaluation}
+              currentEvaluationInComparator={activeInComparator}
+              onAddCurrentEvaluation={handleAddToComparator}
               onOpenEvaluation={handleOpenComparisonEvaluation}
               onRemoveItem={handleRemoveFromComparator}
               onNewEvaluation={() => navigateTo('input')}
