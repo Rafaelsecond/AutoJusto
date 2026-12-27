@@ -69,6 +69,9 @@ describe('VehicleInputView', () => {
         name: 'Descubra se o preço do veículo é justo em 30 segundos',
       }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/sem cadastro/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Preço pedido/i)).toHaveAttribute('placeholder', '0,00');
+    expect(screen.getByLabelText(/Quilometragem/i)).toHaveAttribute('placeholder', '0');
 
     const pasteTab = screen.getByRole('tab', { name: /Colar Anúncio/i });
     await user.click(pasteTab);

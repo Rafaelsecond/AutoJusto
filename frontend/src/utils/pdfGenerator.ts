@@ -855,7 +855,18 @@ function renderVehicleSheet(
       linkX += w;
     });
 
-    cursor.y = linkY + 6;
+    cursor.y = linkY + 4.5;
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...COLORS.textMuted);
+    doc.text(
+      sanitizePdfText(
+        'Dica: ao abrir o PDF no computador, segure Ctrl + clique (ou clique com o botão do meio) para abrir os links em uma nova aba.',
+      ),
+      MARGIN_X,
+      cursor.y,
+    );
+    cursor.y += 4;
   } else {
     cursor.y += 2;
   }

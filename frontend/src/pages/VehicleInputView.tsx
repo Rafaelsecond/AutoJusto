@@ -459,7 +459,7 @@ export function VehicleInputView({
 
         <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-surface-on-variant">
           Cruzamos a Tabela FIPE oficial com quilometragem, estado de conservação e laudo cautelar
-          para você saber quanto vale pagar em carros e motos — sem cadastro e sem mistério.
+          para você saber quanto vale pagar em carros e motos, com total transparência.
         </p>
       </section>
 
@@ -624,6 +624,20 @@ export function VehicleInputView({
 
                 {draft.adExtraction.hasAnyExtractedData ? (
                   <>
+                    {/^\s*https?:\/\/\S+\s*$/i.test(draft.adText) &&
+                      draft.adExtraction.askingPriceBrl === null && (
+                        <div className="flex items-start gap-2 rounded border border-warning/30 bg-warning-container/60 px-3 py-2 text-xs leading-relaxed text-warning-on-container">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                          <span>
+                            Você colou um <strong>link (URL)</strong>: aproveitamos o que estava no
+                            endereço (como marca, modelo ou ano), mas URLs não trazem preço nem
+                            quilometragem — e não acessamos portais externos por segurança. Para
+                            preencher preço e km automaticamente, copie e cole o{' '}
+                            <strong>texto do anúncio</strong>.
+                          </span>
+                        </div>
+                      )}
+
                     <div className="flex items-center gap-2 text-xs font-semibold text-success">
                       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>
@@ -793,8 +807,8 @@ export function VehicleInputView({
                   onChange={(event) =>
                     updateDraft({ askingPriceInput: event.target.value.replace(/[^\d.,]/g, '') })
                   }
-                  placeholder={isMotorcycle ? '19.500,00' : '71.900,00'}
-                  className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest py-2.5 pl-10 pr-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  placeholder="0,00"
+                  className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest py-2.5 pl-10 pr-3 text-sm text-on-background placeholder:text-outline/50 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
               <span className="text-xs text-surface-on-variant">
@@ -815,8 +829,8 @@ export function VehicleInputView({
                 onChange={(event) =>
                   updateDraft({ mileageInput: event.target.value.replace(/[^\d.]/g, '') })
                 }
-                placeholder={isMotorcycle ? 'ex.: 22.000' : '68000'}
-                className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder="0"
+                className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-background placeholder:text-outline/50 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <span className="text-xs text-surface-on-variant">
                 {isMotorcycle
@@ -1071,11 +1085,11 @@ export function VehicleInputView({
             <Lock className="h-5 w-5" aria-hidden="true" />
           </span>
           <h2 className="mt-3 text-base font-semibold text-on-background">
-            Privacidade sem cadastro
+            Privacidade por padrão
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-surface-on-variant">
-            Sem pedir telefone ou CPF. Anúncios colados, checklist e comparador ficam só no seu
-            navegador.
+            Sem pedir telefone ou CPF. Anúncios colados, checklist e comparador ficam protegidos no
+            seu navegador.
           </p>
         </div>
       </section>
