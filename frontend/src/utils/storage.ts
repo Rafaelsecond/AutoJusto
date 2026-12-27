@@ -165,6 +165,7 @@ export function loadFormDraft(): VehicleFormDraft {
     return {
       ...initial,
       ...parsed,
+      vehicleType: parsed.vehicleType === 'motorcycles' ? 'motorcycles' : 'cars',
       inspectionFlags: Array.isArray(parsed.inspectionFlags) ? parsed.inspectionFlags : [],
     };
   } catch {

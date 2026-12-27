@@ -73,6 +73,7 @@ class DossierService:
             official_vehicle = await self.fipe_service.resolve_official_vehicle(
                 request.fipe_code,
                 request.model_year,
+                vehicle_type=request.vehicle_type,
             )
         except FipeUnavailableError:
             logger.warning(
@@ -96,6 +97,7 @@ class DossierService:
                 brand=official_vehicle.brand,
                 model=official_vehicle.model,
                 model_year=official_vehicle.model_year,
+                vehicle_type=official_vehicle.vehicle_type,
             )
             return DossierResponse(
                 status="ready",
@@ -118,6 +120,7 @@ class DossierService:
             brand=official_vehicle.brand,
             model=official_vehicle.model,
             model_year=official_vehicle.model_year,
+            vehicle_type=official_vehicle.vehicle_type,
         )
 
         model_used = getattr(self.gemini_client, "last_model_used", None) or (

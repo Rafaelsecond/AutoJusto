@@ -11,9 +11,9 @@ vi.mock('../services/api', async (importOriginal) => {
     ...actual,
     api: {
       ...actual.api,
-      getFipeBrands: vi.fn(),
-      getFipeModels: vi.fn(),
-      getFipeYears: vi.fn(),
+      fetchFipeBrands: vi.fn(),
+      fetchFipeModels: vi.fn(),
+      fetchFipeYears: vi.fn(),
     },
   };
 });
@@ -23,22 +23,28 @@ describe('VehicleInputView', () => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
     window.localStorage.clear();
-    vi.mocked(api.getFipeBrands).mockResolvedValue({
+    vi.mocked(api.fetchFipeBrands).mockImplementation(async (vehicleType = 'cars') => ({
       source: 'parallelum',
       cached: true,
       stale: false,
-      items: [
-        { code: '59', name: 'VW - VolksWagen' },
-        { code: '21', name: 'Fiat' },
-      ],
-    });
-    vi.mocked(api.getFipeModels).mockResolvedValue({
+      items:
+        vehicleType === 'motorcycles'
+          ? [
+              { code: '80', name: 'Honda' },
+              { code: '101', name: 'Yamaha' },
+            ]
+          : [
+              { code: '59', name: 'VW - VolksWagen' },
+              { code: '21', name: 'Fiat' },
+            ],
+    }));
+    vi.mocked(api.fetchFipeModels).mockResolvedValue({
       source: 'parallelum',
       cached: true,
       stale: false,
       items: [{ code: '8123', name: 'Polo 1.0 200 TSI Comfortline' }],
     });
-    vi.mocked(api.getFipeYears).mockResolvedValue({
+    vi.mocked(api.fetchFipeYears).mockResolvedValue({
       source: 'parallelum',
       cached: true,
       stale: false,
@@ -148,5 +154,39 @@ describe('VehicleInputView', () => {
     expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('');
     expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue('SP');
     expect(window.sessionStorage.getItem(FORM_DRAFT_STORAGE_KEY)).toBeNull();
+  });
+
+  it('alterna entre Carros e Motos recarregando marcas de motos sem apagar KM, UF e preço', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <VehicleInputView
+        isSubmitting={false}
+        submitError={null}
+        onSubmitEvaluation={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(api.fetchFipeBrands).toHaveBeenCalledWith('cars', expect.any(AbortSignal));
+    });
+
+    await user.selectOptions(screen.getByLabelText('Marca'), '59');
+    await user.type(screen.getByLabelText(/Preço pedido/i), '19.500');
+    await user.type(screen.getByLabelText(/Quilometragem/i), '24000');
+    await user.selectOptions(screen.getByLabelText(/Estado \(UF\)/i), 'PR');
+
+    await user.click(screen.getByRole('button', { name: 'Motos' }));
+
+    await waitFor(() => {
+      expect(api.fetchFipeBrands).toHaveBeenCalledWith('motorcycles', expect.any(AbortSignal));
+    });
+
+    // Seleção FIPE limpa, mas dados complementares preservados
+    expect(screen.getByLabelText('Marca')).toHaveValue('');
+    expect(screen.getByLabelText(/Preço pedido/i)).toHaveValue('19.500');
+    expect(screen.getByLabelText(/Quilometragem/i)).toHaveValue('24000');
+    expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue('PR');
+    expect(screen.getByRole('button', { name: /Avaliar moto/i })).toBeInTheDocument();
   });
 });

@@ -1,9 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Check, ExternalLink, Image, PlayCircle, RotateCcw, Sparkles, Wrench } from 'lucide-react';
 import {
-  BASE_CHECKLIST_CATEGORIES,
+  Bike,
+  Car,
+  Check,
+  ExternalLink,
+  Image,
+  PlayCircle,
+  RotateCcw,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import {
+  getChecklistItemsForVehicle,
   getChronicItemId,
   getTotalChecklistCount,
+  getValidChecklistIds,
 } from '../data/checklistItems';
 import type { ChronicIssue, ChronicSeverity, EvaluationResponse } from '../types/api';
 import { formatCurrency } from '../utils/format';
@@ -44,18 +55,20 @@ export function ChecklistView({
     () => loadChecklistProgress(evaluation.evaluation_id).checkedIds,
   );
 
-  const validItemIds = useMemo(() => {
-    const ids = new Set<string>();
-    BASE_CHECKLIST_CATEGORIES.forEach((cat) => cat.items.forEach((item) => ids.add(item.id)));
-    chronicIssues.forEach((issue, index) => ids.add(getChronicItemId(issue, index)));
-    return ids;
-  }, [chronicIssues]);
+  const vehicleType = evaluation.vehicle.vehicle_type ?? 'cars';
+  const isMotorcycle = vehicleType === 'motorcycles';
+  const categories = useMemo(() => getChecklistItemsForVehicle(vehicleType), [vehicleType]);
+
+  const validItemIds = useMemo(
+    () => getValidChecklistIds(chronicIssues, vehicleType),
+    [chronicIssues, vehicleType],
+  );
 
   const checkedCount = useMemo(
     () => checkedIds.filter((id) => validItemIds.has(id)).length,
     [checkedIds, validItemIds],
   );
-  const totalCount = getTotalChecklistCount(chronicIssues);
+  const totalCount = getTotalChecklistCount(chronicIssues, vehicleType);
   const progressPercent = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
 
   function handleToggle(itemId: string) {
@@ -77,9 +90,19 @@ export function ChecklistView({
       <section className="rounded-lg border border-outline-variant bg-surface-bright p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Checklist de vistoria presencial
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                Checklist de vistoria presencial
+              </p>
+              <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-95 px-2.5 py-0.5 text-[11px] font-semibold text-primary-on-container">
+                {isMotorcycle ? (
+                  <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isMotorcycle ? 'Moto' : 'Carro'}</span>
+              </span>
+            </div>
             <h1 className="mt-1 font-display text-2xl font-semibold leading-tight text-on-background sm:text-3xl">
               {evaluation.vehicle.brand} {evaluation.vehicle.model}
             </h1>
@@ -246,9 +269,9 @@ export function ChecklistView({
         </section>
       )}
 
-      {/* 5 Categorias Padrão */}
+      {/* 5 Categorias Padrão (Carro ou Moto) */}
       <div className="space-y-4">
-        {BASE_CHECKLIST_CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const categoryChecked = category.items.filter((item) =>
             checkedIds.includes(item.id),
           ).length;

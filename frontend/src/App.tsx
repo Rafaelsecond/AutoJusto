@@ -98,8 +98,9 @@ export function App() {
     setDossierError(null);
 
     api
-      .fetchDossier(
+      .fetchAiDossier(
         {
+          vehicle_type: evaluation.vehicle.vehicle_type ?? 'cars',
           fipe_code: evaluation.vehicle.fipe_code,
           brand: evaluation.vehicle.brand,
           model: evaluation.vehicle.model,
@@ -143,6 +144,7 @@ export function App() {
     try {
       const response = await api.evaluateVehicle(request);
       const snapshot: SavedComparisonItem['inputSnapshot'] = {
+        vehicle_type: request.vehicle_type,
         mileage_km: request.mileage_km,
         uf: request.uf,
         condition: request.condition,
@@ -190,7 +192,7 @@ export function App() {
     if (result.added) {
       triggerToast('Veículo adicionado ao Comparador!');
     } else if (result.reason === 'limit') {
-      triggerToast(`O comparador aceita até ${MAX_COMPARISON_ITEMS} carros por vez.`);
+      triggerToast(`O comparador aceita até ${MAX_COMPARISON_ITEMS} veículos por vez.`);
     }
   }
 
@@ -214,15 +216,18 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  const activeVehicleType =
+    currentEvaluation?.vehicle.vehicle_type ?? currentInputSnapshot?.vehicle_type ?? 'cars';
+
   const chronicIssues = useMemo(
     () => (dossierData?.status === 'ready' ? dossierData.dossier?.chronic_issues ?? [] : []),
     [dossierData],
   );
-  const checklistTotalCount = getTotalChecklistCount(chronicIssues);
+  const checklistTotalCount = getTotalChecklistCount(chronicIssues, activeVehicleType);
   const checklistCheckedCount = useMemo(() => {
-    const validIds = getValidChecklistIds(chronicIssues);
+    const validIds = getValidChecklistIds(chronicIssues, activeVehicleType);
     return checklistCheckedIds.filter((id) => validIds.has(id)).length;
-  }, [checklistCheckedIds, chronicIssues]);
+  }, [checklistCheckedIds, chronicIssues, activeVehicleType]);
 
   // Configuração da barra discreta ← Voltar / Avançar →
   const navConfig: { back?: PageNavAction; next?: PageNavAction; stepIndicator: string } = (() => {

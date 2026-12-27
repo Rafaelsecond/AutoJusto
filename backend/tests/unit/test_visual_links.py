@@ -11,6 +11,7 @@ from app.domain.visual_links import (
     sanitize_visual_search_query,
 )
 from app.integrations.gemini_client import GeminiDossierClient
+from app.schemas.common import VehicleType
 from app.schemas.fipe import FipeVehicleInfo
 
 
@@ -49,6 +50,27 @@ def test_build_fallback_visual_query_normalizes_fipe_brand() -> None:
     )
     assert query.startswith("Volkswagen Polo 1.0 200 2020 Bicos injetores")
     assert "como verificar" in query
+
+    moto_query = build_fallback_visual_query(
+        brand="HONDA",
+        model="CB 500X ABS",
+        model_year=2022,
+        component="Retentor de bengala",
+        vehicle_type=VehicleType.MOTORCYCLES,
+    )
+    assert moto_query.startswith("moto HONDA CB 500X ABS 2022 Retentor de bengala")
+
+    moto_vehicle = FipeVehicleInfo(
+        fipe_code="811155-3",
+        brand="HONDA",
+        model="CB 500X ABS",
+        model_year=2022,
+        fuel="Gasolina",
+        reference_month="maio de 2026",
+        vehicle_type=VehicleType.MOTORCYCLES,
+    )
+    prompt = GeminiDossierClient.build_prompt(moto_vehicle)
+    assert '"vehicle_type": "moto"' in prompt
 
 
 def test_parse_gemini_response_validates_schema_and_enriches_urls() -> None:

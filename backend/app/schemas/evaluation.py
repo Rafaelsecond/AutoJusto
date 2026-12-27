@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.common import UF
+from app.schemas.common import UF, VehicleType
 from app.schemas.fipe import FipeHistoryPoint, FipeVehicleInfo
 
 
@@ -89,6 +89,7 @@ class EvaluationRequest(BaseModel):
     brand_code: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,20}$")
     model_code: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,20}$")
     year_code: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,20}$")
+    vehicle_type: VehicleType = VehicleType.CARS
     asking_price_brl: float | None = Field(default=None, ge=1000.0, le=10_000_000.0)
     mileage_km: int = Field(..., ge=0, le=1_500_000)
     uf: UF

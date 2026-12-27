@@ -1,4 +1,4 @@
-import { Award, Eye, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react';
+import { Award, Bike, Car, Eye, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react';
 import type { SavedComparisonItem } from '../types/api';
 import { findBestOpportunityId, findLowestInitialCostsId } from '../utils/comparator';
 import {
@@ -36,7 +36,7 @@ export function ComparatorView({
             Compare suas opções lado a lado
           </h1>
           <p className="mt-1.5 text-sm text-surface-on-variant">
-            Coloque de 2 a 4 carros frente a frente para enxergar qual oferece o melhor custo-benefício real.
+            Coloque de 2 a 4 veículos frente a frente para enxergar qual oferece o melhor custo-benefício real.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export function ComparatorView({
           <h2 className="mt-4 font-display text-2xl font-semibold text-on-background">
             {items.length === 0
               ? 'Seu comparador ainda está vazio'
-              : 'Falta só mais 1 carro para comparar'}
+              : 'Falta só mais 1 veículo para comparar'}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-surface-on-variant">
             {items.length === 0
@@ -88,6 +88,9 @@ export function ComparatorView({
             const { evaluation, inputSnapshot } = item;
             const isBest = item.id === bestOpportunityId;
             const isLowestCost = item.id === lowestCostId;
+            const isMoto =
+              (evaluation.vehicle.vehicle_type ?? inputSnapshot.vehicle_type ?? 'cars') ===
+              'motorcycles';
             const criticalAlerts = evaluation.risk_alerts.filter(
               (a) => a.severity === 'critical',
             ).length;
@@ -102,6 +105,14 @@ export function ComparatorView({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-low px-2.5 py-0.5 text-xs font-semibold text-surface-on-variant">
+                        {isMoto ? (
+                          <Bike className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        ) : (
+                          <Car className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        )}
+                        <span>{isMoto ? 'Moto' : 'Carro'}</span>
+                      </span>
                       {isBest && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-great-deal px-2.5 py-0.5 text-xs font-semibold text-great-deal-on">
                           <Award className="h-3.5 w-3.5" aria-hidden="true" />
@@ -209,9 +220,21 @@ export function ComparatorView({
                 {items.map((item) => {
                   const isBest = item.id === bestOpportunityId;
                   const isLowestCost = item.id === lowestCostId;
+                  const isMoto =
+                    (item.evaluation.vehicle.vehicle_type ??
+                      item.inputSnapshot.vehicle_type ??
+                      'cars') === 'motorcycles';
                   return (
                     <th key={item.id} className="min-w-[210px] px-4 py-4">
                       <div className="flex flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-outline-variant bg-surface-bright px-2.5 py-0.5 text-xs font-semibold text-surface-on-variant">
+                          {isMoto ? (
+                            <Bike className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          ) : (
+                            <Car className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          )}
+                          <span>{isMoto ? 'Moto' : 'Carro'}</span>
+                        </span>
                         {isBest && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-great-deal px-2.5 py-0.5 text-xs font-semibold text-great-deal-on">
                             <Award className="h-3.5 w-3.5" aria-hidden="true" />

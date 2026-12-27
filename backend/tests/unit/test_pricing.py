@@ -3,7 +3,7 @@
 import pytest
 
 from app.domain.pricing import HeuristicPricingEngine, PricingInput
-from app.schemas.common import UF
+from app.schemas.common import UF, VehicleType
 from app.schemas.evaluation import (
     AlertSeverityEnum,
     ConditionEnum,
@@ -209,3 +209,40 @@ class TestHeuristicPricingEngine:
         )
         assert output.fair_price.ideal_brl == 45_000.0
         assert any(item.code == "GLOBAL_CAP" for item in output.waterfall)
+
+    def test_motorcycle_mileage_reference_and_odometer_alert(self) -> None:
+        # Moto 2022 em 2026 = 4 anos; referência 9.000 km/ano -> esperado ~36.000 km.
+        # 36.000 km (9.000 km/ano) está na faixa neutra 5.000..12.000 km/ano -> 0%.
+        neutral_moto = self.engine.evaluate(
+            _base_input(
+                vehicle_type=VehicleType.MOTORCYCLES,
+                fipe_price_brl=39_500.0,
+                model_year=2022,
+                mileage_km=36_000,
+            )
+        )
+        mileage_item = next(item for item in neutral_moto.waterfall if item.code == "MILEAGE")
+        assert mileage_item.impact_percent == 0.0
+        assert "36.000 km" in mileage_item.explanation
+
+        # Moto 2024 em 2026 (2 anos) com 2.000 km (1.000 km/ano < 1.500) sem revisões -> alerta
+        low_km_moto = self.engine.evaluate(
+            _base_input(
+                vehicle_type=VehicleType.MOTORCYCLES,
+                fipe_price_brl=25_000.0,
+                model_year=2024,
+                mileage_km=2_000,
+                inspection=InspectionInput(
+                    status=InspectionStatusEnum.APROVADO_COM_APONTAMENTOS,
+                    flags=[InspectionFlagEnum.ESTRUTURAL],
+                ),
+            )
+        )
+        odometer_alert = next(
+            alert for alert in low_km_moto.risk_alerts if alert.code == "ODOMETER_CHECK"
+        )
+        assert "manoplas" in odometer_alert.message
+        structural_alert = next(
+            alert for alert in low_km_moto.risk_alerts if alert.code == "STRUCTURAL_DAMAGE"
+        )
+        assert "chassi" in structural_alert.title

@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import VehicleType
+
 
 class FipeCatalogItem(BaseModel):
     """Item genérico de marca, modelo ou ano retornado pela Tabela FIPE."""
@@ -28,6 +30,7 @@ class FipeVehicleInfo(BaseModel):
     model_year: int
     fuel: str
     reference_month: str
+    vehicle_type: VehicleType = VehicleType.CARS
 
 
 class FipeHistoryPoint(BaseModel):

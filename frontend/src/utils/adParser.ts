@@ -1,4 +1,10 @@
-import { BRAZILIAN_UFS, type AlertSeverity, type InspectionFlag, type UF } from '../types/api';
+import {
+  BRAZILIAN_UFS,
+  type AlertSeverity,
+  type InspectionFlag,
+  type UF,
+  type VehicleType,
+} from '../types/api';
 
 export interface AdParserAlert {
   code: string;
@@ -11,6 +17,7 @@ export interface AdParserAlert {
 
 export interface ParsedAdResult {
   rawLength: number;
+  detectedVehicleType: VehicleType | null;
   askingPriceBrl: number | null;
   modelYear: number | null;
   mileageKm: number | null;
@@ -27,12 +34,34 @@ export interface ParsedAdResult {
   hasAnyExtractedData: boolean;
 }
 
-const BRAND_PATTERNS: Array<{ canonical: string; regex: RegExp }> = [
+export type AdExtractionResult = ParsedAdResult;
+
+const MOTORCYCLE_ONLY_BRANDS: Array<{ canonical: string; regex: RegExp }> = [
+  { canonical: 'Yamaha', regex: /\byamaha\b/i },
+  { canonical: 'Kawasaki', regex: /\bkawasaki\b/i },
+  { canonical: 'Triumph', regex: /\btriumph\b/i },
+  { canonical: 'Royal Enfield', regex: /\broyal\s+enfield\b/i },
+  { canonical: 'Bajaj', regex: /\bbajaj\b/i },
+  { canonical: 'Shineray', regex: /\bshineray\b/i },
+  { canonical: 'Dafra', regex: /\bdafra\b/i },
+  { canonical: 'Haojue', regex: /\bhaojue\b/i },
+  { canonical: 'Ducati', regex: /\bducati\b/i },
+  { canonical: 'KTM', regex: /\bktm\b/i },
+  { canonical: 'Harley-Davidson', regex: /\b(harley[\s-]?davidson|harley)\b/i },
+  { canonical: 'Vespa', regex: /\bvespa\b/i },
+];
+
+const SHARED_BRANDS: Array<{ canonical: string; regex: RegExp }> = [
+  { canonical: 'Honda', regex: /\bhonda\b/i },
+  { canonical: 'Suzuki', regex: /\bsuzuki\b/i },
+  { canonical: 'BMW', regex: /\bbmw\b/i },
+];
+
+const CAR_ONLY_BRANDS: Array<{ canonical: string; regex: RegExp }> = [
   { canonical: 'VW - VolksWagen', regex: /\b(volkswagen|volks|vw)\b/i },
   { canonical: 'Fiat', regex: /\bfiat\b/i },
   { canonical: 'GM - Chevrolet', regex: /\b(chevrolet|gm)\b/i },
   { canonical: 'Toyota', regex: /\btoyota\b/i },
-  { canonical: 'Honda', regex: /\bhonda\b/i },
   { canonical: 'Hyundai', regex: /\bhyundai\b/i },
   { canonical: 'Jeep', regex: /\bjeep\b/i },
   { canonical: 'Renault', regex: /\brenault\b/i },
@@ -44,13 +73,62 @@ const BRAND_PATTERNS: Array<{ canonical: string; regex: RegExp }> = [
   { canonical: 'Kia Motors', regex: /\bkia\b/i },
   { canonical: 'CAOA Chery', regex: /\b(caoa\s*chery|chery)\b/i },
   { canonical: 'BYD', regex: /\bbyd\b/i },
-  { canonical: 'BMW', regex: /\bbmw\b/i },
   { canonical: 'Mercedes-Benz', regex: /\b(mercedes[\s-]?benz|mercedes)\b/i },
   { canonical: 'Audi', regex: /\baudi\b/i },
-  { canonical: 'Suzuki', regex: /\bsuzuki\b/i },
 ];
 
-const MODEL_HINTS: Array<{ model: string; brand: string; regex: RegExp }> = [
+const MOTORCYCLE_MODEL_HINTS: Array<{ model: string; brand: string; regex: RegExp }> = [
+  { model: 'CG', brand: 'Honda', regex: /\bcg\s*(125|150|160)?\b/i },
+  { model: 'Titan', brand: 'Honda', regex: /\btitan\b/i },
+  { model: 'Fan', brand: 'Honda', regex: /\bfan\s*(125|150|160)?\b/i },
+  { model: 'Start', brand: 'Honda', regex: /\bstart\s*(150|160)\b/i },
+  { model: 'Biz', brand: 'Honda', regex: /\bbiz\s*(100|110i?|125)?\b/i },
+  { model: 'Pop', brand: 'Honda', regex: /\bpop\s*(100|110i?)\b/i },
+  { model: 'Bros', brand: 'Honda', regex: /\bbros\s*(125|150|160)?\b/i },
+  { model: 'XRE', brand: 'Honda', regex: /\bxre\s*(190|300)?\b/i },
+  { model: 'Sahara', brand: 'Honda', regex: /\bsahara\s*(300)?\b/i },
+  { model: 'CB 300', brand: 'Honda', regex: /\bcb\s*300\w?\b/i },
+  { model: 'CB 500', brand: 'Honda', regex: /\bcb\s*500\w?\b/i },
+  { model: 'CB 650', brand: 'Honda', regex: /\bcb\s*650\w?\b/i },
+  { model: 'Twister', brand: 'Honda', regex: /\btwister\b/i },
+  { model: 'PCX', brand: 'Honda', regex: /\bpcx\s*(150|160)?\b/i },
+  { model: 'ADV', brand: 'Honda', regex: /\badv\s*(150|160)\b/i },
+  { model: 'Fazer', brand: 'Yamaha', regex: /\b(fazer|fz\s*15|fz\s*25|ys\s*250)\b/i },
+  { model: 'Factor', brand: 'Yamaha', regex: /\bfactor\s*(125|150)?\b/i },
+  { model: 'Lander', brand: 'Yamaha', regex: /\blander\s*(250)?\b/i },
+  { model: 'Crosser', brand: 'Yamaha', regex: /\bcrosser\s*(150)?\b/i },
+  { model: 'MT-03', brand: 'Yamaha', regex: /\bmt[\s-]?03\b/i },
+  { model: 'MT-07', brand: 'Yamaha', regex: /\bmt[\s-]?07\b/i },
+  { model: 'MT-09', brand: 'Yamaha', regex: /\bmt[\s-]?09\b/i },
+  { model: 'NMax', brand: 'Yamaha', regex: /\bnmax\s*(160)?\b/i },
+  { model: 'XMax', brand: 'Yamaha', regex: /\bxmax\s*(250)?\b/i },
+  { model: 'Fluo', brand: 'Yamaha', regex: /\bfluo\s*(125)?\b/i },
+  { model: 'Dominar', brand: 'Bajaj', regex: /\bdominar\s*(160|200|250|400)?\b/i },
+  { model: 'Meteor', brand: 'Royal Enfield', regex: /\bmeteor\s*(350|650)?\b/i },
+  { model: 'Hunter', brand: 'Royal Enfield', regex: /\bhunter\s*(350)?\b/i },
+  { model: 'Classic 350', brand: 'Royal Enfield', regex: /\bclassic\s*350\b/i },
+  { model: 'Himalayan', brand: 'Royal Enfield', regex: /\bhimalayan\b/i },
+  { model: 'Interceptor', brand: 'Royal Enfield', regex: /\binterceptor\s*(650)?\b/i },
+  { model: 'Ninja', brand: 'Kawasaki', regex: /\bninja\s*(300|400|500|650|zx)?\b/i },
+  { model: 'Z400', brand: 'Kawasaki', regex: /\bz\s*(400|650|900)\b/i },
+  { model: 'Versys', brand: 'Kawasaki', regex: /\bversys\b/i },
+  { model: 'Tiger', brand: 'Triumph', regex: /\btiger\s*(660|800|900|1200)?\b/i },
+  { model: 'Street Triple', brand: 'Triumph', regex: /\bstreet\s+triple\b/i },
+  { model: 'G 310', brand: 'BMW', regex: /\bg\s*310\s*(gs|r)?\b/i },
+  { model: 'F 850', brand: 'BMW', regex: /\bf\s*(750|800|850|900)\s*gs\b/i },
+  { model: 'R 1250', brand: 'BMW', regex: /\br\s*(1200|1250|1300)\s*gs\b/i },
+  { model: 'V-Strom', brand: 'Suzuki', regex: /\bv[\s-]?strom\b/i },
+  { model: 'GSX', brand: 'Suzuki', regex: /\bgsx[\s-]?\w+\b/i },
+  { model: 'Burgman', brand: 'Suzuki', regex: /\bburgman\b/i },
+  { model: 'Intruder', brand: 'Suzuki', regex: /\bintruder\b/i },
+  { model: 'Chopper Road', brand: 'Haojue', regex: /\bchopper\s+road\b/i },
+  { model: 'DK 150', brand: 'Haojue', regex: /\bdk\s*(150|160)\b/i },
+  { model: 'NH 190', brand: 'Dafra', regex: /\bnh\s*(190|300)\b/i },
+  { model: 'Duke', brand: 'KTM', regex: /\bduke\s*(200|250|390)\b/i },
+  { model: 'Iron 883', brand: 'Harley-Davidson', regex: /\b(iron\s*883|sportster|fat\s*boy)\b/i },
+];
+
+const CAR_MODEL_HINTS: Array<{ model: string; brand: string; regex: RegExp }> = [
   { model: 'Polo', brand: 'VW - VolksWagen', regex: /\bpolo\b/i },
   { model: 'T-Cross', brand: 'VW - VolksWagen', regex: /\bt[\s-]?cross\b/i },
   { model: 'Nivus', brand: 'VW - VolksWagen', regex: /\bnivus\b/i },
@@ -94,7 +172,11 @@ const MODEL_HINTS: Array<{ model: string; brand: string; regex: RegExp }> = [
   { model: 'Kicks', brand: 'Nissan', regex: /\bkicks\b/i },
   { model: 'Versa', brand: 'Nissan', regex: /\bversa\b/i },
   { model: 'Sentra', brand: 'Nissan', regex: /\bsentra\b/i },
-  { model: '208', brand: 'Peugeot', regex: /\bpeugeot\s+208\b|\b208\s+(active|allure|griffe|like|style)\b/i },
+  {
+    model: '208',
+    brand: 'Peugeot',
+    regex: /\bpeugeot\s+208\b|\b208\s+(active|allure|griffe|like|style)\b/i,
+  },
   { model: '2008', brand: 'Peugeot', regex: /\bpeugeot\s+2008\b/i },
   { model: 'C3', brand: 'Citroën', regex: /\bc3\b/i },
   { model: 'C4 Cactus', brand: 'Citroën', regex: /\bc4(\s+cactus)?\b/i },
@@ -106,10 +188,20 @@ const MODEL_HINTS: Array<{ model: string; brand: string; regex: RegExp }> = [
   { model: 'Tiggo', brand: 'CAOA Chery', regex: /\btiggo\s*\d?\w?\b/i },
 ];
 
+const MOTORCYCLE_CONTEXT_REGEX =
+  /(?<![\p{L}\p{N}])(moto|motocicleta|scooter|cilindradas|carenagem|kit\s+rela[cç][aã]o|guid[aã]o|motoboy|bauleto)(?![\p{L}\p{N}])/iu;
+
 const CITY_TO_UF: Array<{ regex: RegExp; uf: UF }> = [
-  { regex: /(?<![\p{L}\p{N}])(s[aã]o\s+paulo|campinas|santos|sorocaba|ribeir[aã]o\s+preto|guarulhos)(?![\p{L}\p{N}])/iu, uf: 'SP' },
+  {
+    regex:
+      /(?<![\p{L}\p{N}])(s[aã]o\s+paulo|campinas|santos|sorocaba|ribeir[aã]o\s+preto|guarulhos)(?![\p{L}\p{N}])/iu,
+    uf: 'SP',
+  },
   { regex: /(?<![\p{L}\p{N}])(rio\s+de\s+janeiro|niter[oó]i)(?![\p{L}\p{N}])/iu, uf: 'RJ' },
-  { regex: /(?<![\p{L}\p{N}])(belo\s+horizonte|uberl[aâ]ndia|juiz\s+de\s+fora)(?![\p{L}\p{N}])/iu, uf: 'MG' },
+  {
+    regex: /(?<![\p{L}\p{N}])(belo\s+horizonte|uberl[aâ]ndia|juiz\s+de\s+fora)(?![\p{L}\p{N}])/iu,
+    uf: 'MG',
+  },
   { regex: /(?<![\p{L}\p{N}])(curitiba|londrina|maring[aá])(?![\p{L}\p{N}])/iu, uf: 'PR' },
   { regex: /(?<![\p{L}\p{N}])(porto\s+alegre|caxias\s+do\s+sul)(?![\p{L}\p{N}])/iu, uf: 'RS' },
   { regex: /(?<![\p{L}\p{N}])(florian[oó]polis|joinville|blumenau)(?![\p{L}\p{N}])/iu, uf: 'SC' },
@@ -175,6 +267,23 @@ const ALERT_RULES: Array<{
       'Descontos agressivos merecem checagem dobrada de documentação, histórico de leilão/sinistro e estado mecânico.',
   },
   {
+    code: 'AD_MOTO_APP_DELIVERY',
+    regex: /\b(moto\s+de\s+app|motoboy|delivery|trabalhava\s+em\s+entregas|usada\s+em\s+entregas)\b/i,
+    severity: 'warning',
+    title: 'Uso intenso em entregas / aplicativo',
+    message:
+      'Motos usadas em aplicativo ou delivery costumam ter desgaste acelerado de kit relação, embreagem e motor. Avalie com atenção redobrada.',
+  },
+  {
+    code: 'AD_MOTO_FALL',
+    regex: /\b(carenagem\s+ralada|detalhe\s+na\s+carenagem|queda|caiu\s+parada|tombou)\b/i,
+    severity: 'warning',
+    title: 'Indício de queda ou carenagem ralada',
+    message:
+      'Verifique batentes de guidão, alinhamento das bengalas, pedaleiras e manetes para descartar empeno no quadro ou na mesa.',
+    suggestedFlag: 'retoque_pintura',
+  },
+  {
     code: 'AD_BODY_DETAIL',
     regex: /\b(detalhes?\s+na\s+(lataria|pintura|funilaria)|retoque|repintura)\b/i,
     severity: 'info',
@@ -185,11 +294,12 @@ const ALERT_RULES: Array<{
   },
   {
     code: 'AD_ENGINE_DONE',
-    regex: /\b(motor\s+(feito|retificado|novo)|c[aâ]mbio\s+com\s+detalhe|precisa\s+fazer\s+(motor|c[aâ]mbio))\b/i,
+    regex:
+      /\b(motor\s+(feito|retificado|novo)|c[aâ]mbio\s+com\s+detalhe|precisa\s+fazer\s+(motor|c[aâ]mbio))\b/i,
     severity: 'warning',
     title: 'Observação em motor ou câmbio',
     message:
-      'Solicite notas fiscais da retífica/serviço e faça uma avaliação mecânica com scanner antes de fechar.',
+      'Solicite notas fiscais da retífica/serviço e faça uma avaliação mecânica antes de fechar.',
     suggestedFlag: 'motor_cambio_obs',
   },
 ];
@@ -198,7 +308,6 @@ function parseBrazilianNumber(raw: string): number | null {
   const cleaned = raw.trim().replace(/\s+/g, '');
   if (!cleaned) return null;
 
-  // Formato brasileiro completo: 74.900,00 ou 74.900
   if (cleaned.includes('.') && cleaned.includes(',')) {
     const normalized = cleaned.replace(/\./g, '').replace(',', '.');
     const parsed = Number(normalized);
@@ -207,7 +316,6 @@ function parseBrazilianNumber(raw: string): number | null {
 
   if (cleaned.includes(',')) {
     const parts = cleaned.split(',');
-    // Se tiver 3 dígitos depois da vírgula, provavelmente é separador de milhar digitado errado
     const normalized =
       parts[1]?.length === 3 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
     const parsed = Number(normalized);
@@ -216,7 +324,6 @@ function parseBrazilianNumber(raw: string): number | null {
 
   if (cleaned.includes('.')) {
     const parts = cleaned.split('.');
-    // Ex.: 74.900 ou 120.000 -> separador de milhar
     const allGroupsOfThree = parts.slice(1).every((part) => part.length === 3);
     const normalized = allGroupsOfThree ? cleaned.replace(/\./g, '') : cleaned;
     const parsed = Number(normalized);
@@ -227,55 +334,52 @@ function parseBrazilianNumber(raw: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function extractAskingPrice(text: string): number | null {
+function extractAskingPrice(text: string, isMotorcycle: boolean): number | null {
+  const minPrice = isMotorcycle ? 2500 : 5000;
   const candidates: number[] = [];
 
-  // Padrão 1: "R$ 74.900,00" ou "R$74900" (evitando claramente menções a "parcela(s) de R$ ...")
-  const brlRegex = /(parcelas?\s+de\s+|entrada\s+de\s+|ipva\s+de\s+)?R\$\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{4,7})(?:,([0-9]{2}))?/gi;
+  const brlRegex =
+    /(parcelas?\s+de\s+|entrada\s+de\s+|ipva\s+de\s+)?R\$\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{4,7})(?:,([0-9]{2}))?/gi;
   let match: RegExpExecArray | null = brlRegex.exec(text);
   while (match !== null) {
     const prefix = match[1];
     const valuePart = match[3] ? `${match[2]},${match[3]}` : match[2];
     const parsed = parseBrazilianNumber(valuePart);
-    if (!prefix && parsed !== null && parsed >= 5000 && parsed <= 10000000) {
+    if (!prefix && parsed !== null && parsed >= minPrice && parsed <= 10000000) {
       candidates.push(parsed);
     }
     match = brlRegex.exec(text);
   }
 
-  // Padrão 2: "74,9 mil" ou "74.9 mil" ou "75k" (quando não seguido de km)
-  const milRegex = /(?:R\$\s*)?([0-9]{2,3}(?:[.,][0-9]{1,2})?)\s*(?:mil\b|k\b)(?!\s*km)/gi;
+  const milRegex = /(?:R\$\s*)?([0-9]{1,3}(?:[.,][0-9]{1,2})?)\s*(?:mil\b|k\b)(?!\s*km)/gi;
   match = milRegex.exec(text);
   while (match !== null) {
     const parsed = parseBrazilianNumber(match[1]);
-    if (parsed !== null && parsed >= 8 && parsed <= 2000) {
+    if (parsed !== null && parsed >= (isMotorcycle ? 3 : 8) && parsed <= 2000) {
       candidates.push(Math.round(parsed * 1000));
     }
     match = milRegex.exec(text);
   }
 
-  // Padrão 3: "Valor: 68.500" ou "Preço: 68500"
-  const labeledRegex = /\b(?:valor|pre[cç]o|pedida|aceito)\s*:?\s*(?:R\$\s*)?([0-9]{2,3}\.[0-9]{3}|[0-9]{5,7})(?:,([0-9]{2}))?/gi;
+  const labeledRegex =
+    /\b(?:valor|pre[cç]o|pedida|aceito)\s*:?\s*(?:R\$\s*)?([0-9]{1,3}\.[0-9]{3}|[0-9]{4,7})(?:,([0-9]{2}))?/gi;
   match = labeledRegex.exec(text);
   while (match !== null) {
     const valuePart = match[2] ? `${match[1]},${match[2]}` : match[1];
     const parsed = parseBrazilianNumber(valuePart);
-    if (parsed !== null && parsed >= 5000 && parsed <= 10000000) {
+    if (parsed !== null && parsed >= minPrice && parsed <= 10000000) {
       candidates.push(parsed);
     }
     match = labeledRegex.exec(text);
   }
 
   if (candidates.length === 0) return null;
-  // Em anúncios com entrada + valor cheio, o primeiro valor válido >= 5000 tende a ser o preço principal;
-  // se houver múltiplos, priorizamos o maior valor realista para evitar pegar parcela solta.
   return Math.max(...candidates);
 }
 
 function extractModelYear(text: string): number | null {
   const currentMaxYear = new Date().getFullYear() + 2;
 
-  // Ex.: "2019/2020" ou "20/21" -> ano modelo é o segundo número
   const slashFull = /\b((?:19|20)[0-9]{2})\s*\/\s*((?:19|20)[0-9]{2})\b/.exec(text);
   if (slashFull) {
     const modelYr = Number(slashFull[2]);
@@ -289,7 +393,6 @@ function extractModelYear(text: string): number | null {
     if (year >= 1985 && year <= currentMaxYear) return year;
   }
 
-  // Ex.: "Ano 2020" ou "2020 Flex" ou ano isolado
   const labeledYear = /\bano(?:\s+modelo)?\s*:?\s*((?:19|20)[0-9]{2})\b/i.exec(text);
   if (labeledYear) {
     const year = Number(labeledYear[1]);
@@ -310,7 +413,6 @@ function extractModelYear(text: string): number | null {
 const MAX_MILEAGE_KM = 1_500_000;
 
 function extractMileage(text: string): number | null {
-  // Ex.: "68 mil km" ou "68,5 mil km"
   const milKm = /\b([0-9]{1,3}(?:[.,][0-9]{1,2})?)\s*mil\s*km\b/i.exec(text);
   if (milKm) {
     const parsed = parseBrazilianNumber(milKm[1]);
@@ -319,7 +421,6 @@ function extractMileage(text: string): number | null {
     }
   }
 
-  // Ex.: "68.000 km", "68000km", "68k km"
   const shortK = /\b([0-9]{1,3}(?:[.,][0-9])?)\s*k\s*km\b/i.exec(text);
   if (shortK) {
     const parsed = parseBrazilianNumber(shortK[1]);
@@ -328,7 +429,6 @@ function extractMileage(text: string): number | null {
     }
   }
 
-  // Ex.: "68.000 km" ou "125000 km"
   const standardKm = /\b([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,7})\s*km\b/i.exec(text);
   if (standardKm) {
     const parsed = parseBrazilianNumber(standardKm[1]);
@@ -337,7 +437,6 @@ function extractMileage(text: string): number | null {
     }
   }
 
-  // Ex.: "KM: 68.000" ou "Quilometragem: 68000"
   const prefixKm = /\b(?:km|quilometragem)\s*:?\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{3,7})\b/i.exec(
     text,
   );
@@ -393,6 +492,7 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
   if (!text) {
     return {
       rawLength: 0,
+      detectedVehicleType: null,
       askingPriceBrl: null,
       modelYear: null,
       mileageKm: null,
@@ -410,35 +510,74 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
     };
   }
 
-  const askingPriceBrl = extractAskingPrice(text);
+  let brandHint: string | null = null;
+  let modelHint: string | null = null;
+  let detectedVehicleType: VehicleType | null = null;
+
+  // 1. Checa marcas exclusivas de moto primeiro
+  for (const item of MOTORCYCLE_ONLY_BRANDS) {
+    if (item.regex.test(text)) {
+      brandHint = item.canonical;
+      detectedVehicleType = 'motorcycles';
+      break;
+    }
+  }
+
+  // 2. Checa modelos populares de moto (desambigua Honda/Suzuki/BMW)
+  for (const item of MOTORCYCLE_MODEL_HINTS) {
+    if (item.regex.test(text)) {
+      modelHint = item.model;
+      if (!brandHint) brandHint = item.brand;
+      detectedVehicleType = 'motorcycles';
+      break;
+    }
+  }
+
+  // 3. Se não for moto, checa marcas exclusivas de carro e modelos de carro
+  if (!detectedVehicleType) {
+    for (const item of CAR_ONLY_BRANDS) {
+      if (item.regex.test(text)) {
+        brandHint = item.canonical;
+        detectedVehicleType = 'cars';
+        break;
+      }
+    }
+
+    for (const item of CAR_MODEL_HINTS) {
+      if (item.regex.test(text)) {
+        modelHint = item.model;
+        if (!brandHint) brandHint = item.brand;
+        detectedVehicleType = 'cars';
+        break;
+      }
+    }
+  }
+
+  // 4. Se ainda não casou marca, checa marcas compartilhadas (Honda, Suzuki, BMW)
+  if (!brandHint) {
+    for (const item of SHARED_BRANDS) {
+      if (item.regex.test(text)) {
+        brandHint = item.canonical;
+        break;
+      }
+    }
+  }
+
+  // 5. Palavras-chave de contexto de moto (ex.: "scooter", "moto", "kit relação")
+  if (!detectedVehicleType && MOTORCYCLE_CONTEXT_REGEX.test(text)) {
+    detectedVehicleType = 'motorcycles';
+  }
+
+  const askingPriceBrl = extractAskingPrice(text, detectedVehicleType === 'motorcycles');
   const modelYear = extractModelYear(text);
   const mileageKm = extractMileage(text);
   const uf = extractUf(text);
 
-  let brandHint: string | null = null;
-  let modelHint: string | null = null;
-
-  for (const item of BRAND_PATTERNS) {
-    if (item.regex.test(text)) {
-      brandHint = item.canonical;
-      break;
-    }
-  }
-
-  for (const item of MODEL_HINTS) {
-    if (item.regex.test(text)) {
-      modelHint = item.model;
-      if (!brandHint) {
-        brandHint = item.brand;
-      }
-      break;
-    }
-  }
-
   const historyHints = {
-    singleOwner: /(?<![\p{L}\p{N}])([uú]nico\s+dono|1[º°o]?\s*dono|primeiro\s+dono)(?![\p{L}\p{N}])/iu.test(
-      text,
-    ),
+    singleOwner:
+      /(?<![\p{L}\p{N}])([uú]nico\s+dono|1[º°o]?\s*dono|primeiro\s+dono)(?![\p{L}\p{N}])/iu.test(
+        text,
+      ),
     dealershipService:
       /(?<![\p{L}\p{N}])(revis[oõ]es\s+(em\s+dia|na\s+concession[aá]ria|feitas|carimbadas)|revisado\s+na\s+concession[aá]ria|todas\s+as\s+revis[oõ]es)(?![\p{L}\p{N}])/iu.test(
         text,
@@ -470,7 +609,8 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
   }
 
   const hasAnyExtractedData = Boolean(
-    askingPriceBrl !== null ||
+    detectedVehicleType !== null ||
+      askingPriceBrl !== null ||
       modelYear !== null ||
       mileageKm !== null ||
       uf !== null ||
@@ -484,6 +624,7 @@ export function parseAdTextLocally(rawText: string): ParsedAdResult {
 
   return {
     rawLength: text.length,
+    detectedVehicleType,
     askingPriceBrl,
     modelYear,
     mileageKm,

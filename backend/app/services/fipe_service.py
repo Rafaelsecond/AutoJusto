@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import FipeUnavailableError
 from app.db.models import FipeCache
 from app.integrations.fipe_client import FipeClient
+from app.schemas.common import VehicleType
 from app.schemas.fipe import (
     FipeCatalogItem,
     FipeCatalogResponse,
@@ -110,15 +111,19 @@ class FipeService:
             trend_percent=raw.get("trend_percent"),
         )
 
-    async def get_brands(self) -> FipeCatalogResponse:
-        """Retorna todas as marcas de carros (cache 7d + fallback + stale-while-error)."""
-        cache_key = "brands"
+    async def get_brands(
+        self,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogResponse:
+        """Retorna todas as marcas (cache 7d + fallback + stale-while-error)."""
+        cache_key = f"{vehicle_type.value}:brands"
         cached_entry = self._get_cache_entry(cache_key)
         if cached_entry is not None and self._is_fresh(cached_entry):
             return self._catalog_from_cache(cached_entry, stale=False)
 
         try:
-            fetched = await self.fipe_client.fetch_brands()
+            fetched = await self.fipe_client.fetch_brands(vehicle_type=vehicle_type)
         except FipeUnavailableError:
             if cached_entry is not None:
                 logger.warning(
@@ -141,15 +146,23 @@ class FipeService:
             items=fetched.items,
         )
 
-    async def get_models(self, brand_code: str) -> FipeCatalogResponse:
-        """Retorna os modelos de uma marca (cache 7d + fallback + stale-while-error)."""
-        cache_key = f"models:{brand_code}"
+    async def get_models(
+        self,
+        brand_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogResponse:
+        """Retorna os modelos de uma marca (cache 7d + stale-while-error)."""
+        cache_key = f"{vehicle_type.value}:models:{brand_code}"
         cached_entry = self._get_cache_entry(cache_key)
         if cached_entry is not None and self._is_fresh(cached_entry):
             return self._catalog_from_cache(cached_entry, stale=False)
 
         try:
-            fetched = await self.fipe_client.fetch_models(brand_code)
+            fetched = await self.fipe_client.fetch_models(
+                brand_code,
+                vehicle_type=vehicle_type,
+            )
         except FipeUnavailableError:
             if cached_entry is not None:
                 logger.warning(
@@ -172,15 +185,25 @@ class FipeService:
             items=fetched.items,
         )
 
-    async def get_years(self, brand_code: str, model_code: str) -> FipeCatalogResponse:
+    async def get_years(
+        self,
+        brand_code: str,
+        model_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogResponse:
         """Retorna anos/combustíveis de um modelo (cache 7d + stale-while-error)."""
-        cache_key = f"years:{brand_code}:{model_code}"
+        cache_key = f"{vehicle_type.value}:years:{brand_code}:{model_code}"
         cached_entry = self._get_cache_entry(cache_key)
         if cached_entry is not None and self._is_fresh(cached_entry):
             return self._catalog_from_cache(cached_entry, stale=False)
 
         try:
-            fetched = await self.fipe_client.fetch_years(brand_code, model_code)
+            fetched = await self.fipe_client.fetch_years(
+                brand_code,
+                model_code,
+                vehicle_type=vehicle_type,
+            )
         except FipeUnavailableError:
             if cached_entry is not None:
                 logger.warning(
@@ -208,9 +231,11 @@ class FipeService:
         brand_code: str,
         model_code: str,
         year_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
     ) -> FipePriceResponse:
         """Retorna a cotação FIPE detalhada (cache 24h + fallback BrasilAPI + stale-while-error)."""
-        cache_key = f"price:{brand_code}:{model_code}:{year_code}"
+        cache_key = f"{vehicle_type.value}:price:{brand_code}:{model_code}:{year_code}"
         cached_entry = self._get_cache_entry(cache_key)
         if cached_entry is not None and self._is_fresh(cached_entry):
             return self._price_from_cache(cached_entry, stale=False)
@@ -227,6 +252,7 @@ class FipeService:
                 brand_code,
                 model_code,
                 year_code,
+                vehicle_type=vehicle_type,
                 known_fipe_code=known_fipe_code,
             )
         except FipeUnavailableError:
@@ -265,15 +291,21 @@ class FipeService:
         self,
         fipe_code: str,
         model_year: int,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
     ) -> FipeVehicleInfo:
         """Resolve metadados oficiais FIPE no servidor (anti-cache-poisoning e anti-injection)."""
-        official_cache_key = f"official:{fipe_code}:{model_year}"
+        official_cache_key = f"{vehicle_type.value}:official:{fipe_code}:{model_year}"
         official_entry = self._get_cache_entry(official_cache_key)
         if official_entry is not None and self._is_fresh(official_entry):
             return FipeVehicleInfo.model_validate(json.loads(official_entry.payload_json))
 
         # Reaproveita cotação recente já armazenada por POST /evaluations ou GET /fipe/...
-        cached_from_price = self._find_vehicle_in_price_cache(fipe_code, model_year)
+        cached_from_price = self._find_vehicle_in_price_cache(
+            fipe_code,
+            model_year,
+            vehicle_type=vehicle_type,
+        )
         if cached_from_price is not None:
             return cached_from_price
 
@@ -281,6 +313,7 @@ class FipeService:
             fetched = await self.fipe_client.fetch_price_by_fipe_code(
                 fipe_code,
                 target_year=model_year,
+                vehicle_type=vehicle_type,
             )
         except FipeUnavailableError:
             if official_entry is not None:
@@ -304,11 +337,13 @@ class FipeService:
         self,
         fipe_code: str,
         model_year: int,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
     ) -> FipeVehicleInfo | None:
-        """Busca metadados oficiais já cacheados nas entradas 'price:*' do fipe_cache."""
+        """Busca metadados oficiais já cacheados nas entradas '{vehicle_type}:price:*'."""
         stmt = (
             select(FipeCache)
-            .where(FipeCache.cache_key.like("price:%"))
+            .where(FipeCache.cache_key.like(f"{vehicle_type.value}:price:%"))
             .order_by(FipeCache.fetched_at.desc())
         )
         for entry in self.db.scalars(stmt):

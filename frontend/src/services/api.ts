@@ -7,6 +7,7 @@ import type {
   FipeListResponse,
   FipePriceResponse,
   HealthResponse,
+  VehicleType,
 } from '../types/api';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
@@ -132,63 +133,92 @@ async function requestJson<T>(
   }
 }
 
+export function fetchFipeBrands(
+  vehicleType: VehicleType = 'cars',
+  signal?: AbortSignal,
+): Promise<FipeListResponse> {
+  return requestJson<FipeListResponse>(
+    `/api/v1/fipe/brands?vehicle_type=${encodeURIComponent(vehicleType)}`,
+    { timeoutMs: 12000, signal },
+  );
+}
+
+export function fetchFipeModels(
+  brandCode: string,
+  vehicleType: VehicleType = 'cars',
+  signal?: AbortSignal,
+): Promise<FipeListResponse> {
+  return requestJson<FipeListResponse>(
+    `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models?vehicle_type=${encodeURIComponent(vehicleType)}`,
+    { timeoutMs: 12000, signal },
+  );
+}
+
+export function fetchFipeYears(
+  brandCode: string,
+  modelCode: string,
+  vehicleType: VehicleType = 'cars',
+  signal?: AbortSignal,
+): Promise<FipeListResponse> {
+  return requestJson<FipeListResponse>(
+    `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years?vehicle_type=${encodeURIComponent(vehicleType)}`,
+    { timeoutMs: 12000, signal },
+  );
+}
+
+export function fetchFipePrice(
+  brandCode: string,
+  modelCode: string,
+  yearCode: string,
+  vehicleType: VehicleType = 'cars',
+  signal?: AbortSignal,
+): Promise<FipePriceResponse> {
+  return requestJson<FipePriceResponse>(
+    `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years/${encodeURIComponent(yearCode)}?vehicle_type=${encodeURIComponent(vehicleType)}`,
+    { timeoutMs: 15000, signal },
+  );
+}
+
+export function evaluateVehicle(
+  payload: EvaluationRequest,
+  signal?: AbortSignal,
+): Promise<EvaluationResponse> {
+  return requestJson<EvaluationResponse>('/api/v1/evaluations', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 15000,
+    signal,
+  });
+}
+
+export function fetchAiDossier(
+  payload: DossierRequest,
+  signal?: AbortSignal,
+): Promise<DossierResponse> {
+  return requestJson<DossierResponse>('/api/v1/dossier', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: 35000,
+    signal,
+  });
+}
+
 export const api = {
   checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
     return requestJson<HealthResponse>('/api/v1/health', { timeoutMs: 8000, signal });
   },
 
-  getFipeBrands(signal?: AbortSignal): Promise<FipeListResponse> {
-    return requestJson<FipeListResponse>('/api/v1/fipe/brands', { timeoutMs: 12000, signal });
-  },
+  fetchFipeBrands,
+  fetchFipeModels,
+  fetchFipeYears,
+  fetchFipePrice,
+  evaluateVehicle,
+  fetchAiDossier,
 
-  getFipeModels(brandCode: string, signal?: AbortSignal): Promise<FipeListResponse> {
-    return requestJson<FipeListResponse>(
-      `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models`,
-      { timeoutMs: 12000, signal },
-    );
-  },
-
-  getFipeYears(
-    brandCode: string,
-    modelCode: string,
-    signal?: AbortSignal,
-  ): Promise<FipeListResponse> {
-    return requestJson<FipeListResponse>(
-      `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years`,
-      { timeoutMs: 12000, signal },
-    );
-  },
-
-  getFipePrice(
-    brandCode: string,
-    modelCode: string,
-    yearCode: string,
-    signal?: AbortSignal,
-  ): Promise<FipePriceResponse> {
-    return requestJson<FipePriceResponse>(
-      `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years/${encodeURIComponent(yearCode)}`,
-      { timeoutMs: 15000, signal },
-    );
-  },
-
-  evaluateVehicle(
-    payload: EvaluationRequest,
-    signal?: AbortSignal,
-  ): Promise<EvaluationResponse> {
-    return requestJson<EvaluationResponse>('/api/v1/evaluations', {
-      method: 'POST',
-      body: payload,
-      timeoutMs: 15000,
-      signal,
-    });
-  },
-
-  fetchDossier(payload: DossierRequest, signal?: AbortSignal): Promise<DossierResponse> {
-    return requestJson<DossierResponse>('/api/v1/dossier', {
-      method: 'POST',
-      body: payload,
-      timeoutMs: 35000,
-      signal,
-    });
-  },
+  // Aliases preservados para retrocompatibilidade interna
+  getFipeBrands: fetchFipeBrands,
+  getFipeModels: fetchFipeModels,
+  getFipeYears: fetchFipeYears,
+  getFipePrice: fetchFipePrice,
+  fetchDossier: fetchAiDossier,
 };

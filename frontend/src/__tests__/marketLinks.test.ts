@@ -7,6 +7,7 @@ describe('isSafeMarketUrl', () => {
     expect(isSafeMarketUrl('https://www.olx.com.br/autos-e-pecas?q=polo')).toBe(true);
     expect(isSafeMarketUrl('https://lista.mercadolivre.com.br/veiculos/polo')).toBe(true);
     expect(isSafeMarketUrl('https://www.icarros.com.br/ache/listaanuncios.jsp')).toBe(true);
+    expect(isSafeMarketUrl('https://www.moto.com.br/comprar?q=Yamaha+Fazer+2022')).toBe(true);
   });
 
   it('rejeita protocolos perigosos, HTTP inseguro e domínios não autorizados', () => {

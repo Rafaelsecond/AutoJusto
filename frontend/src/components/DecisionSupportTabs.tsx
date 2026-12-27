@@ -27,6 +27,7 @@ export function DecisionSupportTabs({
 }: DecisionSupportTabsProps) {
   const [activeTab, setActiveTab] = useState<SupportTab>('costs');
   const { initial_costs, market_links } = evaluation;
+  const isMotorcycle = (evaluation.vehicle.vehicle_type ?? 'cars') === 'motorcycles';
   const safeMarketLinks = market_links.filter((link) => isSafeMarketUrl(link.url));
   const checklistPercent =
     checklistTotalCount > 0 ? Math.round((checklistCheckedCount / checklistTotalCount) * 100) : 0;
@@ -169,8 +170,9 @@ export function DecisionSupportTabs({
                   Checklist presencial pronto para levar no celular
                 </h3>
                 <p className="mt-1 text-sm text-surface-on-variant">
-                  Documentação, lataria, motor, elétrica, test-drive e os pontos crônicos deste
-                  modelo reunidos em um só lugar — salvos no seu navegador.
+                  {isMotorcycle
+                    ? 'Documentação, sinais de queda, kit relação, freios, test-drive e os pontos crônicos desta moto reunidos em um só lugar — salvos no seu navegador.'
+                    : 'Documentação, lataria, motor, elétrica, test-drive e os pontos crônicos deste modelo reunidos em um só lugar — salvos no seu navegador.'}
                 </p>
               </div>
               <span className="font-numeric rounded-full bg-surface-bright px-3 py-1 text-xs font-semibold text-primary border border-outline-variant">
@@ -187,7 +189,8 @@ export function DecisionSupportTabs({
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-surface-on-variant">
-                Ideal para marcar item por item quando estiver na frente do carro.
+                Ideal para marcar item por item quando estiver na frente{' '}
+                {isMotorcycle ? 'da moto' : 'do veículo'}.
               </p>
               <button
                 type="button"

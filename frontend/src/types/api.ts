@@ -30,6 +30,8 @@ export const BRAZILIAN_UFS = [
 
 export type UF = (typeof BRAZILIAN_UFS)[number];
 
+export type VehicleType = 'cars' | 'motorcycles';
+
 export type VehicleCondition = 'excelente' | 'bom' | 'regular' | 'precisa_reparos';
 
 export type InspectionStatus =
@@ -79,6 +81,7 @@ export interface FipeListResponse {
 }
 
 export interface FipeVehicleInfo {
+  vehicle_type?: VehicleType;
   fipe_code: string;
   brand: string;
   model: string;
@@ -114,6 +117,7 @@ export interface VehicleInspectionInput {
 }
 
 export interface EvaluationRequest {
+  vehicle_type: VehicleType;
   brand_code: string;
   model_code: string;
   year_code: string;
@@ -192,6 +196,7 @@ export interface EvaluationResponse {
 }
 
 export interface DossierRequest {
+  vehicle_type: VehicleType;
   fipe_code: string;
   brand: string;
   model: string;
@@ -244,6 +249,7 @@ export interface SavedComparisonItem {
   id: string;
   savedAt: string;
   inputSnapshot: {
+    vehicle_type?: VehicleType;
     mileage_km: number;
     uf: UF;
     condition: VehicleCondition;

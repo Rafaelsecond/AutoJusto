@@ -168,6 +168,51 @@ def build_default_fipe_transport(
                         ]
                     },
                 )
+            if request.url.path.endswith("/motorcycles/brands"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"code": "80", "name": "HONDA"},
+                        {"code": "101", "name": "YAMAHA"},
+                    ],
+                )
+            if request.url.path.endswith("/motorcycles/brands/80/models"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"code": "123", "name": "CB 500X ABS"},
+                    ],
+                )
+            if request.url.path.endswith("/motorcycles/brands/80/models/123/years"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"code": "2022-1", "name": "2022 Gasolina"},
+                    ],
+                )
+            if request.url.path.endswith("/motorcycles/brands/80/models/123/years/2022-1"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "codeFipe": "811155-3",
+                        "brand": "HONDA",
+                        "model": "CB 500X ABS",
+                        "modelYear": 2022,
+                        "fuel": "Gasolina",
+                        "referenceMonth": "maio de 2026",
+                        "price": "R$ 39.500,00",
+                    },
+                )
+            if request.url.path.endswith("/motorcycles/811155-3/years/2022-1/history"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "priceHistory": [
+                            {"month": "abril de 2026", "price": "R$ 39.900,00"},
+                            {"month": "maio de 2026", "price": "R$ 39.500,00"},
+                        ]
+                    },
+                )
             return httpx.Response(404, json={"error": "unknown parallelum route"})
 
         if "brasilapi.com.br" in url:
@@ -180,6 +225,29 @@ def build_default_fipe_transport(
                     json=[
                         {"valor": "21", "nome": "Fiat"},
                         {"valor": "59", "nome": "VW - VolksWagen"},
+                    ],
+                )
+            if request.url.path.endswith("/marcas/v1/motos"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"valor": "80", "nome": "HONDA"},
+                        {"valor": "101", "nome": "YAMAHA"},
+                    ],
+                )
+            if request.url.path.endswith("/preco/v1/811155-3"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "valor": "R$ 39.500,00",
+                            "marca": "HONDA",
+                            "modelo": "CB 500X ABS",
+                            "anoModelo": 2022,
+                            "combustivel": "Gasolina",
+                            "codigoFipe": "811155-3",
+                            "mesReferencia": "maio de 2026",
+                        }
                     ],
                 )
             if request.url.path.endswith("/veiculos/v1/carros/59"):

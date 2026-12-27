@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  Bike,
   Calculator,
+  Car,
   CheckCircle2,
   ClipboardPaste,
   Loader2,
@@ -20,6 +22,7 @@ import {
   type InspectionFlag,
   type InspectionStatus,
   type UF,
+  type VehicleType,
 } from '../types/api';
 import {
   createInitialFormDraft,
@@ -100,20 +103,39 @@ export function VehicleInputView({
   const [modelsReloadKey, setModelsReloadKey] = useState(0);
   const [yearsReloadKey, setYearsReloadKey] = useState(0);
 
+  const [pendingBrandHint, setPendingBrandHint] = useState<string | null>(null);
   const [pendingModelHint, setPendingModelHint] = useState<string | null>(null);
   const [pendingYearHint, setPendingYearHint] = useState<number | null>(null);
+  const [autoSwitchedNotice, setAutoSwitchedNotice] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // 1. Carrega marcas FIPE
+  const isMotorcycle = draft.vehicleType === 'motorcycles';
+
+  // 1. Carrega marcas FIPE de acordo com o tipo selecionado (cars | motorcycles)
   useEffect(() => {
     const controller = new AbortController();
     setLoadingBrands(true);
     setBrandsError(null);
 
     api
-      .getFipeBrands(controller.signal)
+      .fetchFipeBrands(draft.vehicleType, controller.signal)
       .then((response) => {
         setBrands(response.items);
+        if (pendingBrandHint) {
+          const targetBrand = normalizeLookup(pendingBrandHint);
+          const matchedBrand = response.items.find((brand) => {
+            const nameNorm = normalizeLookup(brand.name);
+            return (
+              nameNorm === targetBrand ||
+              nameNorm.includes(targetBrand) ||
+              targetBrand.includes(nameNorm)
+            );
+          });
+          if (matchedBrand) {
+            updateDraft({ brandCode: matchedBrand.code, modelCode: '', yearCode: '' });
+          }
+          setPendingBrandHint(null);
+        }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -128,7 +150,9 @@ export function VehicleInputView({
       });
 
     return () => controller.abort();
-  }, [brandsReloadKey]);
+    // pendingBrandHint é consumido intencionalmente após troca automática de tipo no Colar Anúncio
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.vehicleType, brandsReloadKey]);
 
   // 2. Carrega modelos quando a marca está definida — SEM apagar modelCode/yearCode preservados no rascunho
   useEffect(() => {
@@ -144,7 +168,7 @@ export function VehicleInputView({
     setModelsError(null);
 
     api
-      .getFipeModels(draft.brandCode, controller.signal)
+      .fetchFipeModels(draft.brandCode, draft.vehicleType, controller.signal)
       .then((response) => {
         setModels(response.items);
         if (pendingModelHint) {
@@ -173,7 +197,7 @@ export function VehicleInputView({
     return () => controller.abort();
     // pendingModelHint é consumido intencionalmente quando o usuário usa Colar Anúncio
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.brandCode, modelsReloadKey]);
+  }, [draft.brandCode, draft.vehicleType, modelsReloadKey]);
 
   // 3. Carrega anos quando marca e modelo estão definidos — SEM apagar yearCode preservado no rascunho
   useEffect(() => {
@@ -188,7 +212,7 @@ export function VehicleInputView({
     setYearsError(null);
 
     api
-      .getFipeYears(draft.brandCode, draft.modelCode, controller.signal)
+      .fetchFipeYears(draft.brandCode, draft.modelCode, draft.vehicleType, controller.signal)
       .then((response) => {
         setYears(response.items);
         if (pendingYearHint) {
@@ -215,9 +239,29 @@ export function VehicleInputView({
     return () => controller.abort();
     // pendingYearHint é consumido intencionalmente quando o usuário usa Colar Anúncio
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.brandCode, draft.modelCode, yearsReloadKey]);
+  }, [draft.brandCode, draft.modelCode, draft.vehicleType, yearsReloadKey]);
+
+  function handleVehicleTypeChange(nextType: VehicleType) {
+    if (nextType === draft.vehicleType) return;
+    setPendingBrandHint(null);
+    setPendingModelHint(null);
+    setPendingYearHint(null);
+    setAutoSwitchedNotice(null);
+    setBrands([]);
+    setModels([]);
+    setYears([]);
+    setValidationError(null);
+    // Limpa apenas a seleção FIPE; preserva KM, UF, preço pedido, conservação e histórico
+    updateDraft({
+      vehicleType: nextType,
+      brandCode: '',
+      modelCode: '',
+      yearCode: '',
+    });
+  }
 
   function handleBrandChange(nextCode: string) {
+    setPendingBrandHint(null);
     setPendingModelHint(null);
     setPendingYearHint(null);
     setModels([]);
@@ -236,8 +280,10 @@ export function VehicleInputView({
   }
 
   function handleResetClick() {
+    setPendingBrandHint(null);
     setPendingModelHint(null);
     setPendingYearHint(null);
+    setAutoSwitchedNotice(null);
     setModels([]);
     setYears([]);
     setValidationError(null);
@@ -255,6 +301,7 @@ export function VehicleInputView({
   function handleParseAd() {
     const result = parseAdTextLocally(draft.adText);
     setValidationError(null);
+    setAutoSwitchedNotice(null);
 
     const patch: Partial<VehicleFormDraft> = {
       adExtraction: result,
@@ -278,8 +325,25 @@ export function VehicleInputView({
       patch.inspectionFlags = result.suggestedInspectionFlags;
     }
 
-    // Tenta pré-selecionar a marca na FIPE se já tivermos o catálogo carregado
-    if (result.brandHint && brands.length > 0) {
+    // Se o anúncio indica claramente outro tipo de veículo (ex.: moto colada no modo Carros),
+    // alterna automaticamente e pré-seleciona a marca assim que a lista FIPE desse tipo carregar.
+    if (result.detectedVehicleType && result.detectedVehicleType !== draft.vehicleType) {
+      patch.vehicleType = result.detectedVehicleType;
+      patch.brandCode = '';
+      patch.modelCode = '';
+      patch.yearCode = '';
+      setBrands([]);
+      setModels([]);
+      setYears([]);
+      if (result.brandHint) setPendingBrandHint(result.brandHint);
+      if (result.modelHint) setPendingModelHint(result.modelHint);
+      if (result.modelYear) setPendingYearHint(result.modelYear);
+      setAutoSwitchedNotice(
+        result.detectedVehicleType === 'motorcycles'
+          ? 'Identificamos um anúncio de moto e ajustamos o modo para Motos automaticamente.'
+          : 'Identificamos um anúncio de carro e ajustamos o modo para Carros automaticamente.',
+      );
+    } else if (result.brandHint && brands.length > 0) {
       const targetBrand = normalizeLookup(result.brandHint);
       const matchedBrand = brands.find((brand) => {
         const nameNorm = normalizeLookup(brand.name);
@@ -355,6 +419,7 @@ export function VehicleInputView({
       draft.inspectionStatus === 'reprovado';
 
     await onSubmitEvaluation({
+      vehicle_type: draft.vehicleType,
       brand_code: draft.brandCode,
       model_code: draft.modelCode,
       year_code: draft.yearCode,
@@ -394,7 +459,7 @@ export function VehicleInputView({
 
         <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-surface-on-variant">
           Cruzamos a Tabela FIPE oficial com quilometragem, estado de conservação e laudo cautelar
-          para você saber quanto vale pagar — sem cadastro e sem mistério.
+          para você saber quanto vale pagar em carros e motos — sem cadastro e sem mistério.
         </p>
       </section>
 
@@ -404,11 +469,51 @@ export function VehicleInputView({
         noValidate
         className="mx-auto max-w-4xl rounded-lg border border-outline-variant bg-surface-bright p-5 sm:p-7"
       >
+        {/* Seletor segmentado Carros | Motos */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wide text-surface-on-variant">
+            Tipo de veículo
+          </span>
+          <div
+            role="group"
+            aria-label="Tipo de veículo"
+            className="grid w-full grid-cols-2 gap-1.5 rounded-full border border-outline-variant bg-surface-low p-1 sm:w-auto sm:min-w-[260px]"
+          >
+            <button
+              type="button"
+              aria-pressed={draft.vehicleType === 'cars'}
+              onClick={() => handleVehicleTypeChange('cars')}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                draft.vehicleType === 'cars'
+                  ? 'bg-primary text-primary-on'
+                  : 'text-surface-on-variant hover:text-on-background'
+              }`}
+            >
+              <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Carros</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={draft.vehicleType === 'motorcycles'}
+              onClick={() => handleVehicleTypeChange('motorcycles')}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                draft.vehicleType === 'motorcycles'
+                  ? 'bg-primary text-primary-on'
+                  : 'text-surface-on-variant hover:text-on-background'
+              }`}
+            >
+              <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Motos</span>
+            </button>
+          </div>
+        </div>
+
         {/* Abas: Buscar na FIPE | Colar Anúncio */}
         <div
           role="tablist"
           aria-label="Forma de informar o veículo"
-          className="grid grid-cols-1 gap-2 rounded-md bg-surface-low p-1.5 sm:grid-cols-2"
+          className="mt-4 grid grid-cols-1 gap-2 rounded-md bg-surface-low p-1.5 sm:grid-cols-2"
         >
           <button
             type="button"
@@ -444,7 +549,7 @@ export function VehicleInputView({
         {/* Micro-instrução + Botão claro "Limpar pesquisa" */}
         <div className="mt-4 flex flex-col gap-2.5 rounded-md border border-outline-variant/75 bg-surface-low/70 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="text-xs leading-relaxed text-surface-on-variant">
-            Seus dados continuam aqui ao navegar pelas telas. Quer avaliar outro carro? Clique em{' '}
+            Seus dados continuam aqui ao navegar pelas telas. Quer avaliar outro veículo? Clique em{' '}
             <strong className="font-semibold text-on-background">Limpar pesquisa</strong>.
           </p>
           <button
@@ -467,7 +572,7 @@ export function VehicleInputView({
           <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-4 sm:p-5 panel-enter">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="ad-text-input" className="text-sm font-semibold text-on-background">
-                Cole o texto do anúncio (OLX, Webmotors, WhatsApp...)
+                Cole o texto do anúncio (OLX, Webmotors, Moto.com, WhatsApp...)
               </label>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-container px-2.5 py-1 text-xs font-semibold text-success-on-container">
                 <Lock className="h-3.5 w-3.5 text-success" aria-hidden="true" />
@@ -480,14 +585,18 @@ export function VehicleInputView({
               rows={4}
               value={draft.adText}
               onChange={(event) => updateDraft({ adText: event.target.value })}
-              placeholder="Ex.: VW Polo 1.0 TSI Comfortline 2020/2020, 68.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 71.900"
+              placeholder={
+                isMotorcycle
+                  ? 'Ex.: Yamaha Fazer FZ25 2022, 24.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 19.500'
+                  : 'Ex.: VW Polo 1.0 TSI Comfortline 2020/2020, 68.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 71.900'
+              }
               className="mt-2.5 w-full rounded border border-outline-variant bg-surface-bright p-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-surface-on-variant">
-                Extraímos preço, ano, km, estado e palavras de alerta sem enviar esse texto para
-                nenhum servidor.
+                Extraímos tipo (carro/moto), preço, ano, km, estado e palavras de alerta sem enviar
+                esse texto para nenhum servidor.
               </p>
               <button
                 type="button"
@@ -502,6 +611,17 @@ export function VehicleInputView({
 
             {draft.adExtraction && (
               <div className="mt-4 space-y-3 border-t border-outline-variant pt-4">
+                {autoSwitchedNotice && (
+                  <div className="flex items-center gap-2 rounded border border-primary/30 bg-primary-95/70 px-3 py-2 text-xs font-semibold text-primary-on-container">
+                    {draft.vehicleType === 'motorcycles' ? (
+                      <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{autoSwitchedNotice}</span>
+                  </div>
+                )}
+
                 {draft.adExtraction.hasAnyExtractedData ? (
                   <>
                     <div className="flex items-center gap-2 text-xs font-semibold text-success">
@@ -512,6 +632,16 @@ export function VehicleInputView({
                     </div>
 
                     <div className="flex flex-wrap gap-2 text-xs">
+                      {draft.adExtraction.detectedVehicleType && (
+                        <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
+                          Tipo:{' '}
+                          <strong>
+                            {draft.adExtraction.detectedVehicleType === 'motorcycles'
+                              ? 'Moto'
+                              : 'Carro'}
+                          </strong>
+                        </span>
+                      )}
                       {draft.adExtraction.brandHint && (
                         <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
                           Marca: <strong>{draft.adExtraction.brandHint}</strong>
@@ -584,7 +714,7 @@ export function VehicleInputView({
         {/* 1. Seleção do Veículo na Tabela FIPE */}
         <fieldset className="mt-6 space-y-4">
           <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
-            1. Qual é o veículo? (Tabela FIPE)
+            1. {isMotorcycle ? 'Qual é a moto? (Tabela FIPE Motos)' : 'Qual é o veículo? (Tabela FIPE)'}
           </legend>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -592,7 +722,11 @@ export function VehicleInputView({
               id="fipe-brand"
               label="Marca"
               placeholder="Selecione a marca"
-              searchPlaceholder="Filtrar marca (ex.: Fiat, VW)..."
+              searchPlaceholder={
+                isMotorcycle
+                  ? 'Filtrar marca (ex.: Honda, Yamaha)...'
+                  : 'Filtrar marca (ex.: Fiat, VW)...'
+              }
               items={brands}
               value={draft.brandCode}
               onChange={handleBrandChange}
@@ -605,7 +739,11 @@ export function VehicleInputView({
               id="fipe-model"
               label="Modelo e versão"
               placeholder={draft.brandCode ? 'Selecione o modelo' : 'Escolha a marca primeiro'}
-              searchPlaceholder="Filtrar modelo (ex.: Polo, Onix)..."
+              searchPlaceholder={
+                isMotorcycle
+                  ? 'Filtrar modelo (ex.: Fazer, CG, XRE)...'
+                  : 'Filtrar modelo (ex.: Polo, Onix)...'
+              }
               items={models}
               value={draft.modelCode}
               onChange={handleModelChange}
@@ -655,7 +793,7 @@ export function VehicleInputView({
                   onChange={(event) =>
                     updateDraft({ askingPriceInput: event.target.value.replace(/[^\d.,]/g, '') })
                   }
-                  placeholder="71.900,00"
+                  placeholder={isMotorcycle ? '19.500,00' : '71.900,00'}
                   className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest py-2.5 pl-10 pr-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -677,11 +815,13 @@ export function VehicleInputView({
                 onChange={(event) =>
                   updateDraft({ mileageInput: event.target.value.replace(/[^\d.]/g, '') })
                 }
-                placeholder="68000"
+                placeholder={isMotorcycle ? 'ex.: 22.000' : '68000'}
                 className="font-numeric min-h-[44px] w-full rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <span className="text-xs text-surface-on-variant">
-                Comparada à média de 13.500 km/ano.
+                {isMotorcycle
+                  ? 'Comparada à média de 8.000 km/ano para motos.'
+                  : 'Comparada à média de 13.500 km/ano.'}
               </span>
             </div>
 
@@ -740,7 +880,7 @@ export function VehicleInputView({
         {/* 4. Histórico documentado */}
         <fieldset className="mt-7 space-y-3 border-t border-outline-variant pt-6">
           <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
-            4. Histórico do carro
+            4. {isMotorcycle ? 'Histórico da moto' : 'Histórico do veículo'}
           </legend>
 
           <div className="flex flex-wrap gap-2.5">
@@ -826,6 +966,11 @@ export function VehicleInputView({
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {INSPECTION_FLAG_OPTIONS.map((flagOpt) => {
                   const isChecked = draft.inspectionFlags.includes(flagOpt.value);
+                  const displayLabel =
+                    isMotorcycle && flagOpt.value === 'retoque_pintura'
+                      ? 'Retoque / carenagem'
+                      : flagOpt.label;
+
                   return (
                     <label
                       key={flagOpt.value}
@@ -843,7 +988,7 @@ export function VehicleInputView({
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-on-background">
-                          {flagOpt.label}
+                          {displayLabel}
                         </span>
                         <span className="text-[11px] text-surface-on-variant">
                           {flagOpt.impactHint}
@@ -886,7 +1031,7 @@ export function VehicleInputView({
             ) : (
               <>
                 <Calculator className="h-5 w-5" aria-hidden="true" />
-                <span>Avaliar veículo</span>
+                <span>{isMotorcycle ? 'Avaliar moto' : 'Avaliar veículo'}</span>
               </>
             )}
           </button>
@@ -904,8 +1049,8 @@ export function VehicleInputView({
           </span>
           <h2 className="mt-3 text-base font-semibold text-on-background">Tabela FIPE oficial</h2>
           <p className="mt-1 text-sm leading-relaxed text-surface-on-variant">
-            Consultamos a referência atualizada do mês e mostramos a tendência recente de preço do
-            modelo.
+            Consultamos a referência atualizada do mês para carros e motos e mostramos a tendência
+            recente de preço.
           </p>
         </div>
 

@@ -88,4 +88,25 @@ describe('ChecklistView — pontos crônicos com links visuais', () => {
     await user.click(chronicCheckbox);
     expect(chronicCheckbox).toBeChecked();
   });
+
+  it('exibe checklist específico para motos quando vehicle_type é motorcycles', () => {
+    const motoEvaluation: EvaluationResponse = {
+      ...MOCK_EVALUATION,
+      evaluation_id: 'eval-moto-checklist',
+      vehicle: {
+        ...MOCK_EVALUATION.vehicle,
+        vehicle_type: 'motorcycles',
+        brand: 'Yamaha',
+        model: 'Fazer FZ25 ABS',
+        model_year: 2022,
+      },
+    };
+
+    render(<ChecklistView evaluation={motoEvaluation} chronicIssues={[]} />);
+
+    expect(screen.getByText('Moto')).toBeInTheDocument();
+    expect(screen.getByText('Chassi, Carenagem e Sinais de Queda')).toBeInTheDocument();
+    expect(screen.getByText(/Batentes de guidão íntegros/i)).toBeInTheDocument();
+    expect(screen.getByText(/Kit relação/i)).toBeInTheDocument();
+  });
 });

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.schemas.common import UF
+from app.schemas.common import UF, VehicleType
 from app.schemas.evaluation import (
     AlertSeverityEnum,
     ConditionEnum,
@@ -26,6 +26,12 @@ NEUTRAL_MAX_KM_PER_YEAR = 16_000
 MAX_LOW_KM_BONUS_PCT = 5.0
 MAX_HIGH_KM_PENALTY_PCT = 18.0
 HIGH_KM_SATURATION_EXCESS = 24_000  # Atinge -18% a partir de ~40.000 km/ano
+
+# Parâmetros calibrados especificamente para motocicletas (rodagem média anual menor).
+MOTO_EXPECTED_KM_PER_YEAR = 9_000
+MOTO_NEUTRAL_MIN_KM_PER_YEAR = 5_000
+MOTO_NEUTRAL_MAX_KM_PER_YEAR = 12_000
+MOTO_HIGH_KM_SATURATION_EXCESS = 18_000  # Atinge -18% a partir de ~30.000 km/ano
 
 MIN_TOTAL_ADJUSTMENT_PCT = -55.0
 MAX_TOTAL_ADJUSTMENT_PCT = 15.0
@@ -104,6 +110,7 @@ class PricingInput:
     inspection: InspectionInput
     asking_price_brl: float | None = None
     reference_year: int | None = None
+    vehicle_type: VehicleType = VehicleType.CARS
 
 
 @dataclass(frozen=True)
@@ -237,19 +244,38 @@ class HeuristicPricingEngine:
     ) -> tuple[float, WaterfallItem]:
         fipe = float(data.fipe_price_brl)
         age_years = max(1, ref_year - data.model_year)
-        expected_km = age_years * EXPECTED_KM_PER_YEAR
+        is_moto = data.vehicle_type == VehicleType.MOTORCYCLES
+
+        expected_per_year = MOTO_EXPECTED_KM_PER_YEAR if is_moto else EXPECTED_KM_PER_YEAR
+        neutral_min = MOTO_NEUTRAL_MIN_KM_PER_YEAR if is_moto else NEUTRAL_MIN_KM_PER_YEAR
+        neutral_max = MOTO_NEUTRAL_MAX_KM_PER_YEAR if is_moto else NEUTRAL_MAX_KM_PER_YEAR
+        saturation_excess = MOTO_HIGH_KM_SATURATION_EXCESS if is_moto else HIGH_KM_SATURATION_EXCESS
+        suspicious_min_age = 2 if is_moto else 3
+        suspicious_km_per_year = 1_500 if is_moto else 4_500
+        intense_usage_km_per_year = 20_000 if is_moto else 28_000
+
+        expected_km = age_years * expected_per_year
         km_per_year = data.mileage_km / age_years
         km_fmt = _format_brl_int(data.mileage_km)
         expected_fmt = _format_brl_int(expected_km)
 
-        if km_per_year < NEUTRAL_MIN_KM_PER_YEAR:
-            ratio = (NEUTRAL_MIN_KM_PER_YEAR - km_per_year) / NEUTRAL_MIN_KM_PER_YEAR
+        if km_per_year < neutral_min:
+            ratio = (neutral_min - km_per_year) / neutral_min
             impact_pct = round(min(MAX_LOW_KM_BONUS_PCT, ratio * MAX_LOW_KM_BONUS_PCT), 2)
             explanation = (
                 f"Abaixo da média esperada (~{expected_fmt} km para {age_years} "
                 f"{'ano' if age_years == 1 else 'anos'} de uso)."
             )
-            if age_years >= 3 and km_per_year < 4_500 and not data.history.dealership_service:
+            if (
+                age_years >= suspicious_min_age
+                and km_per_year < suspicious_km_per_year
+                and not data.history.dealership_service
+            ):
+                wear_hint = (
+                    "desgastes de manoplas, pedaleiras, discos de freio e histórico de revisões"
+                    if is_moto
+                    else "desgastes de volante/pedais, módulo eletrônico e histórico de vistorias"
+                )
                 alerts.append(
                     RiskAlert(
                         severity=AlertSeverityEnum.WARNING,
@@ -257,32 +283,35 @@ class HeuristicPricingEngine:
                         title="Quilometragem muito baixa sem revisões documentadas",
                         message=(
                             f"Média de ~{_format_brl_int(km_per_year)} km/ano sem histórico "
-                            "de revisões em dia. Confira desgastes de volante/pedais, "
-                            "módulo eletrônico e histórico de vistorias para descartar adulteração."
+                            f"de revisões em dia. Confira {wear_hint} para descartar adulteração."
                         ),
                     )
                 )
-        elif km_per_year > NEUTRAL_MAX_KM_PER_YEAR:
-            excess = km_per_year - NEUTRAL_MAX_KM_PER_YEAR
+        elif km_per_year > neutral_max:
+            excess = km_per_year - neutral_max
             penalty = min(
                 MAX_HIGH_KM_PENALTY_PCT,
-                (excess / HIGH_KM_SATURATION_EXCESS) * MAX_HIGH_KM_PENALTY_PCT,
+                (excess / saturation_excess) * MAX_HIGH_KM_PENALTY_PCT,
             )
             impact_pct = -round(penalty, 2)
             explanation = (
                 f"Acima da média esperada (~{expected_fmt} km para {age_years} "
                 f"{'ano' if age_years == 1 else 'anos'} de uso)."
             )
-            if km_per_year >= 28_000:
+            if km_per_year >= intense_usage_km_per_year:
+                usage_msg = (
+                    "A média anual sugere uso intenso (entregas, aplicativo ou estrada). "
+                    "Verifique kit relação, embreagem, suspensão e motor."
+                    if is_moto
+                    else "A média anual sugere uso intenso (estrada, frota ou aplicativo). "
+                    "Verifique itens de desgaste como embreagem, suspensão e câmbio."
+                )
                 alerts.append(
                     RiskAlert(
                         severity=AlertSeverityEnum.INFO,
                         code="HIGH_MILEAGE_USAGE",
                         title="Uso anual elevado",
-                        message=(
-                            "A média anual sugere uso intenso (estrada, frota ou aplicativo). "
-                            "Verifique itens de desgaste como embreagem, suspensão e câmbio."
-                        ),
+                        message=usage_msg,
                     )
                 )
         else:
@@ -309,13 +338,18 @@ class HeuristicPricingEngine:
     ) -> tuple[float, WaterfallItem | None]:
         impact_pct, explanation = CONDITION_ADJUSTMENTS[data.condition]
         if data.condition == ConditionEnum.PRECISA_REPAROS:
+            repair_scope = (
+                "mecânico/carenagem"
+                if data.vehicle_type == VehicleType.MOTORCYCLES
+                else "mecânico/funilaria"
+            )
             alerts.append(
                 RiskAlert(
                     severity=AlertSeverityEnum.WARNING,
                     code="REPAIRS_NEEDED",
                     title="Reparos pendentes informados",
                     message=(
-                        "Faça um orçamento mecânico/funilaria antes de fechar negócio para "
+                        f"Faça um orçamento {repair_scope} antes de fechar negócio para "
                         "confirmar se o desconto cobre o custo real dos reparos."
                     ),
                 )
@@ -408,7 +442,7 @@ class HeuristicPricingEngine:
             )
             return 0.0, None
 
-        self._append_flag_alerts(flags, alerts)
+        self._append_flag_alerts(flags, alerts, vehicle_type=data.vehicle_type)
 
         flags_sum = round(sum(INSPECTION_FLAG_PENALTIES[flag][0] for flag in flags), 2)
         flag_descriptions = [INSPECTION_FLAG_PENALTIES[flag][1] for flag in flags]
@@ -480,15 +514,23 @@ class HeuristicPricingEngine:
         )
 
     @staticmethod
-    def _append_flag_alerts(flags: list[InspectionFlagEnum], alerts: list[RiskAlert]) -> None:
+    def _append_flag_alerts(
+        flags: list[InspectionFlagEnum],
+        alerts: list[RiskAlert],
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> None:
+        is_moto = vehicle_type == VehicleType.MOTORCYCLES
+        auction_subject = "Motos" if is_moto else "Carros"
+        structural_detail = "(chassi/mesa/balança)" if is_moto else "(longarina/colunas)"
         alert_catalog: dict[InspectionFlagEnum, RiskAlert] = {
             InspectionFlagEnum.LEILAO: RiskAlert(
                 severity=AlertSeverityEnum.CRITICAL,
                 code="AUCTION_HISTORY",
                 title="Passagem por leilão identificada",
                 message=(
-                    "Carros de leilão têm menor liquidez na revenda e podem ter restrição ou "
-                    "cobertura reduzida (70%-80% FIPE) em seguradoras."
+                    f"{auction_subject} de leilão têm menor liquidez na revenda e podem ter "
+                    "restrição ou cobertura reduzida (70%-80% FIPE) em seguradoras."
                 ),
             ),
             InspectionFlagEnum.SINISTRO: RiskAlert(
@@ -503,9 +545,9 @@ class HeuristicPricingEngine:
             InspectionFlagEnum.ESTRUTURAL: RiskAlert(
                 severity=AlertSeverityEnum.CRITICAL,
                 code="STRUCTURAL_DAMAGE",
-                title="Apontamento estrutural (longarina/colunas)",
+                title=f"Apontamento estrutural {structural_detail}",
                 message=(
-                    "Danos estruturais afetam a segurança passiva e desvalorizam fortemente "
+                    "Danos estruturais afetam a segurança e desvalorizam fortemente "
                     "o veículo. Avalie com muito rigor antes de prosseguir."
                 ),
             ),

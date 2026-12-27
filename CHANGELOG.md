@@ -5,6 +5,26 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 O formato segue as recomendações de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o versionamento adota [Versionamento Semântico (SemVer)](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] - 2026-12-26
+
+Evolução funcional do **AutoJusto** com suporte completo a **Motos**, maior profundidade no Dossiê IA e refinamentos de usabilidade.
+
+### Adicionado
+
+- **Suporte Completo a Motos (`cars` | `motorcycles`):**
+  - Seletor `Carros` / `Motos` na tela inicial, consultas FIPE de motocicletas (`Parallelum v2` + fallback `BrasilAPI` com isolamento de cache por tipo de veículo) e badge discreto `Carro` / `Moto` no Laudo, Checklist e Comparador.
+  - Regras de domínio dedicadas para motos: referência de `9.000 km/ano` (faixa neutra `5.000–12.000 km/ano`), alíquotas reais de IPVA de motos nas 27 UFs (ex.: SP 2%) com aviso de possível isenção para baixas cilindradas, links de busca para portais de motos (Webmotors Motos, OLX Motos, Mercado Livre Motos e MOTO.com.br) e **Checklist Presencial de Motos** (18 itens específicos de chassi/quedas, kit relação, bengalas, pneus/freios e test-drive).
+  - Parser local de anúncios (`adParser.ts`) com detecção automática de marcas/modelos e alertas típicos de motos, além de micro-migração SQLite idempotente para `anonymous_evaluations.vehicle_type`.
+- **Links Visuais Cirúrgicos nos Pontos Crônicos (custo extra zero):**
+  - Gerador determinístico no backend (`backend/app/domain/visual_links.py`) criando links sanitizados de **YouTube** e **Google Imagens** a partir de `visual_search_query` estruturada da IA, exibidos na aba *Pontos Crônicos* e nos itens críticos do *Checklist Presencial*.
+- **Dossiê IA v3 com Alerta Crítico e Resiliência:**
+  - Explicações dos pontos crônicos calibradas por severidade (*alta*, *média*, *baixa*), ordenação automática do mais crítico ao mais leve e cartão-alerta compacto na aba *Resumo & Mercado* com atalho direto para *Pontos Crônicos*.
+  - Atualização do modelo padrão para `gemini-3.5-flash-lite` com fallback automático para `gemini-3.1-flash-lite` em picos transitórios.
+- **Preservação de Rascunho do Formulário:**
+  - Persistência do formulário na sessão (`sessionStorage`) ao navegar entre telas, acompanhada de instrução amigável e botão explícito **"Limpar pesquisa"**.
+- **Qualidade e Testes:**
+  - Suíte ampliada para **104 testes automatizados** (`70` backend + `34` frontend).
+
 ## [0.1.0] - 2026-12-26
 
 Primeira entrega do MVP funcional do **AutoJusto** (*Avaliador Inteligente de Veículos Usados*).

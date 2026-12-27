@@ -92,7 +92,7 @@ def test_fipe_stale_while_error_when_both_providers_fail(
 
         # Força expiração do cache no SQLite
         with app.state.session_factory() as db:
-            entry = db.scalar(select(FipeCache).where(FipeCache.cache_key == "brands"))
+            entry = db.scalar(select(FipeCache).where(FipeCache.cache_key == "cars:brands"))
             assert entry is not None
             entry.expires_at = datetime.now(UTC) - timedelta(hours=1)
             db.commit()
@@ -354,7 +354,7 @@ def test_fipe_price_fallback_to_brasilapi_with_expired_cache(
 
         with app.state.session_factory() as db:
             entry = db.scalar(
-                select(FipeCache).where(FipeCache.cache_key == "price:59:8123:2020-5")
+                select(FipeCache).where(FipeCache.cache_key == "cars:price:59:8123:2020-5")
             )
             assert entry is not None
             entry.expires_at = datetime.now(UTC) - timedelta(hours=1)
@@ -615,3 +615,155 @@ def test_rate_limit_ignores_untrusted_xff_and_honors_trusted_proxy_ips(
         )
         blocked = client.get("/api/v1/health", headers={"X-Forwarded-For": "198.51.100.1"})
         assert blocked.status_code == 429
+
+
+def test_motorcycles_full_flow_fipe_evaluation_and_dossier(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    fake_gemini = FakeGeminiClient(configured=True, result=sample_dossier_content())
+    app = make_test_app(gemini_client=fake_gemini, gemini_api_key="fake-key")
+
+    with TestClient(app) as client:
+        # 1. Catálogo FIPE de motos isolado do catálogo de carros
+        car_brands = client.get("/api/v1/fipe/brands")
+        moto_brands = client.get("/api/v1/fipe/brands?vehicle_type=motorcycles")
+        assert car_brands.status_code == 200
+        assert moto_brands.status_code == 200
+        assert car_brands.json()["items"][0]["name"] == "Fiat"
+        assert moto_brands.json()["items"][0]["name"] == "HONDA"
+
+        # 2. Avaliação completa de moto (SP -> IPVA 2%, 9.000 km/ano, 4 portais de motos)
+        eval_resp = client.post(
+            "/api/v1/evaluations",
+            json={
+                "vehicle_type": "motorcycles",
+                "brand_code": "80",
+                "model_code": "123",
+                "year_code": "2022-1",
+                "asking_price_brl": 38_000.0,
+                "mileage_km": 36_000,
+                "uf": "SP",
+                "condition": "bom",
+            },
+        )
+        assert eval_resp.status_code == 200
+        eval_body = eval_resp.json()
+        assert eval_body["vehicle"]["vehicle_type"] == "motorcycles"
+        assert eval_body["vehicle"]["fipe_code"] == "811155-3"
+        assert eval_body["initial_costs"]["ipva_rate_percent"] == 2.0
+        assert "170cc" in eval_body["initial_costs"]["disclaimer"]
+        assert [link["portal"] for link in eval_body["market_links"]] == [
+            "Webmotors",
+            "OLX",
+            "Mercado Livre",
+            "MOTO.com.br",
+        ]
+        mileage_step = next(item for item in eval_body["waterfall"] if item["code"] == "MILEAGE")
+        assert mileage_step["impact_percent"] == 0.0
+
+        with app.state.session_factory() as db:
+            saved = db.get(AnonymousEvaluation, eval_body["evaluation_id"])
+            assert saved is not None
+            assert saved.vehicle_type == "motorcycles"
+
+        # 3. Dossiê IA para moto reutiliza veículo oficial do cache de motos
+        dossier_resp = client.post(
+            "/api/v1/dossier",
+            json={
+                "vehicle_type": "motorcycles",
+                "fipe_code": "811155-3",
+                "brand": "HONDA",
+                "model": "CB 500X ABS",
+                "model_year": 2022,
+                "fuel": "Gasolina",
+            },
+        )
+        assert dossier_resp.status_code == 200
+        dossier_body = dossier_resp.json()
+        assert dossier_body["status"] == "ready"
+        assert fake_gemini.received_vehicles[0].vehicle_type == "motorcycles"
+        assert "moto" in dossier_body["dossier"]["chronic_issues"][1]["visual_search_query"]
+
+
+def test_motorcycles_brands_fallback_to_brasilapi_motos(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    app = make_test_app(fipe_transport=build_default_fipe_transport(parallelum_fail=True))
+    with TestClient(app) as client:
+        resp = client.get("/api/v1/fipe/brands?vehicle_type=motorcycles")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["source"] == "brasilapi"
+        assert body["items"][0]["name"] == "HONDA"
+
+
+def test_sqlite_micro_migration_adds_vehicle_type_column_idempotently(tmp_path) -> None:
+    from sqlalchemy import text
+
+    from app.db.database import create_db_engine, init_db
+
+    db_file = tmp_path / "legacy_v011.db"
+    engine = create_db_engine(f"sqlite:///{db_file.as_posix()}")
+    try:
+        # Simula schema legado (v0.1.x) sem a coluna vehicle_type
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE anonymous_evaluations (
+                        id VARCHAR(36) PRIMARY KEY,
+                        created_at DATETIME NOT NULL,
+                        fipe_code VARCHAR(20) NOT NULL,
+                        brand_name VARCHAR(80) NOT NULL,
+                        model_name VARCHAR(140) NOT NULL,
+                        model_year INTEGER NOT NULL,
+                        fuel VARCHAR(40) NOT NULL,
+                        uf VARCHAR(2) NOT NULL,
+                        fipe_price_brl FLOAT NOT NULL,
+                        asking_price_brl FLOAT,
+                        mileage_km INTEGER NOT NULL,
+                        condition VARCHAR(30) NOT NULL,
+                        inspection_status VARCHAR(40) NOT NULL,
+                        inspection_flags_json TEXT NOT NULL,
+                        fair_min_brl FLOAT NOT NULL,
+                        fair_ideal_brl FLOAT NOT NULL,
+                        fair_max_brl FLOAT NOT NULL,
+                        verdict VARCHAR(40),
+                        engine_version VARCHAR(40) NOT NULL
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO anonymous_evaluations (
+                        id, created_at, fipe_code, brand_name, model_name, model_year,
+                        fuel, uf, fipe_price_brl, asking_price_brl, mileage_km, condition,
+                        inspection_status, inspection_flags_json, fair_min_brl,
+                        fair_ideal_brl, fair_max_brl, verdict, engine_version
+                    ) VALUES (
+                        'legacy-1', '2026-05-01 10:00:00', '005509-3', 'VW', 'Polo', 2020,
+                        'Flex', 'SP', 76450.0, 72000.0, 60000, 'bom',
+                        'aprovado', '[]', 73000.0, 76000.0, 79000.0, 'preco_justo', 'heuristic-v1'
+                    )
+                    """
+                )
+            )
+
+        # Chama init_db duas vezes para provar idempotência
+        init_db(engine)
+        init_db(engine)
+
+        with engine.begin() as conn:
+            cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(anonymous_evaluations)")).fetchall()
+            }
+            assert "vehicle_type" in cols
+            legacy_type = conn.execute(
+                text("SELECT vehicle_type FROM anonymous_evaluations WHERE id = 'legacy-1'")
+            ).scalar_one()
+            assert legacy_type == "cars"
+    finally:
+        engine.dispose()

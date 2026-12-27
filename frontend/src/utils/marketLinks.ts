@@ -3,6 +3,7 @@ const ALLOWED_MARKET_HOSTS = new Set([
   'www.olx.com.br',
   'lista.mercadolivre.com.br',
   'www.icarros.com.br',
+  'www.moto.com.br',
 ]);
 
 const ALLOWED_VISUAL_REFERENCE_HOSTS = new Set([

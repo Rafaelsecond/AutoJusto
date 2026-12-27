@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from app.core.exceptions import FipeUnavailableError, InvalidRequestError, VehicleNotFoundError
+from app.schemas.common import VehicleType
 from app.schemas.fipe import FipeCatalogItem, FipeHistoryPoint, FipeVehicleInfo
 
 logger = logging.getLogger("autojusto.fipe_client")
@@ -16,6 +17,11 @@ logger = logging.getLogger("autojusto.fipe_client")
 _PRICE_CLEAN_RE = re.compile(r"[^\d,.]")
 _CATALOG_CODE_RE = re.compile(r"^[A-Za-z0-9_-]{1,20}$")
 _FIPE_CODE_RE = re.compile(r"^\d{6}-\d$")
+
+_BRASILAPI_VEHICLE_TYPE: dict[VehicleType, str] = {
+    VehicleType.CARS: "carros",
+    VehicleType.MOTORCYCLES: "motos",
+}
 
 # Na Tabela FIPE, veículos 0 km utilizam o ano sentinela 32000.
 FIPE_ZERO_KM_YEAR = 32000
@@ -141,9 +147,13 @@ class FipeClient:
         response.raise_for_status()
         return response.json()
 
-    async def fetch_brands(self) -> FipeCatalogFetchResult:
+    async def fetch_brands(
+        self,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogFetchResult:
         """Lista marcas na Parallelum v2 com fallback automático para BrasilAPI."""
-        primary_url = f"{self.parallelum_base_url}/cars/brands"
+        primary_url = f"{self.parallelum_base_url}/{vehicle_type.value}/brands"
         try:
             payload = await self._request_json(primary_url, use_parallelum_headers=True)
             items = [
@@ -155,11 +165,13 @@ class FipeClient:
                 return FipeCatalogFetchResult(source="parallelum", items=items)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             logger.warning(
-                "Parallelum brands falhou (%s); tentando fallback BrasilAPI.",
+                "Parallelum brands(%s) falhou (%s); tentando fallback BrasilAPI.",
+                vehicle_type.value,
                 type(exc).__name__,
             )
 
-        fallback_url = f"{self.brasilapi_base_url}/marcas/v1/carros"
+        brasil_type = _BRASILAPI_VEHICLE_TYPE[vehicle_type]
+        fallback_url = f"{self.brasilapi_base_url}/marcas/v1/{brasil_type}"
         try:
             payload = await self._request_json(fallback_url)
             items = [
@@ -172,14 +184,21 @@ class FipeClient:
         except VehicleNotFoundError:
             raise
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            logger.warning("BrasilAPI brands também falhou (%s).", type(exc).__name__)
+            logger.warning(
+                "BrasilAPI brands(%s) também falhou (%s).", brasil_type, type(exc).__name__
+            )
 
         raise FipeUnavailableError()
 
-    async def fetch_models(self, brand_code: str) -> FipeCatalogFetchResult:
+    async def fetch_models(
+        self,
+        brand_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogFetchResult:
         """Lista modelos de uma marca na Parallelum v2 (sem códigos sintéticos incompatíveis)."""
         safe_brand = _validate_catalog_code(brand_code, "brand_code")
-        primary_url = f"{self.parallelum_base_url}/cars/brands/{safe_brand}/models"
+        primary_url = f"{self.parallelum_base_url}/{vehicle_type.value}/brands/{safe_brand}/models"
         try:
             payload = await self._request_json(primary_url, use_parallelum_headers=True)
             raw_items = payload.get("models", payload) if isinstance(payload, dict) else payload
@@ -195,18 +214,26 @@ class FipeClient:
             # BrasilAPI não retorna model_code compatível com fetch_years da Parallelum;
             # deixa o FipeService aplicar stale-while-error ou retornar 503 limpo.
             logger.warning(
-                "Parallelum models(%s) falhou (%s).",
+                "Parallelum models(%s/%s) falhou (%s).",
+                vehicle_type.value,
                 safe_brand,
                 type(exc).__name__,
             )
             raise FipeUnavailableError() from exc
 
-    async def fetch_years(self, brand_code: str, model_code: str) -> FipeCatalogFetchResult:
+    async def fetch_years(
+        self,
+        brand_code: str,
+        model_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
+    ) -> FipeCatalogFetchResult:
         """Lista anos/combustíveis disponíveis de um modelo na Parallelum v2."""
         safe_brand = _validate_catalog_code(brand_code, "brand_code")
         safe_model = _validate_catalog_code(model_code, "model_code")
         primary_url = (
-            f"{self.parallelum_base_url}/cars/brands/{safe_brand}/models/{safe_model}/years"
+            f"{self.parallelum_base_url}/{vehicle_type.value}/brands/{safe_brand}"
+            f"/models/{safe_model}/years"
         )
         try:
             payload = await self._request_json(primary_url, use_parallelum_headers=True)
@@ -220,7 +247,8 @@ class FipeClient:
             raise
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             logger.warning(
-                "Parallelum years(%s/%s) falhou (%s).",
+                "Parallelum years(%s/%s/%s) falhou (%s).",
+                vehicle_type.value,
                 safe_brand,
                 safe_model,
                 type(exc).__name__,
@@ -233,6 +261,7 @@ class FipeClient:
         model_code: str,
         year_code: str,
         *,
+        vehicle_type: VehicleType = VehicleType.CARS,
         known_fipe_code: str | None = None,
     ) -> FipePriceFetchResult:
         """Consulta cotação FIPE na Parallelum v2 e recorre à BrasilAPI quando possível."""
@@ -241,7 +270,7 @@ class FipeClient:
         safe_year = _validate_catalog_code(year_code, "year_code")
 
         primary_url = (
-            f"{self.parallelum_base_url}/cars/brands/{safe_brand}"
+            f"{self.parallelum_base_url}/{vehicle_type.value}/brands/{safe_brand}"
             f"/models/{safe_model}/years/{safe_year}"
         )
         try:
@@ -257,8 +286,13 @@ class FipeClient:
                 model_year=model_year,
                 fuel=str(payload.get("fuel", "Flex")).strip(),
                 reference_month=reference_month,
+                vehicle_type=vehicle_type,
             )
-            history = await self._fetch_parallelum_history(fipe_code, safe_year)
+            history = await self.fetch_history(
+                fipe_code,
+                safe_year,
+                vehicle_type=vehicle_type,
+            )
             if not history:
                 history = [FipeHistoryPoint(month=reference_month, price_brl=price_brl)]
             trend_percent = _compute_trend_percent(history)
@@ -273,7 +307,8 @@ class FipeClient:
             raise
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             logger.warning(
-                "Parallelum price(%s/%s/%s) falhou (%s).",
+                "Parallelum price(%s/%s/%s/%s) falhou (%s).",
+                vehicle_type.value,
                 safe_brand,
                 safe_model,
                 safe_year,
@@ -284,6 +319,7 @@ class FipeClient:
             return await self.fetch_price_by_fipe_code(
                 known_fipe_code,
                 target_year=_extract_year_from_code(safe_year),
+                vehicle_type=vehicle_type,
             )
 
         raise FipeUnavailableError()
@@ -293,6 +329,7 @@ class FipeClient:
         fipe_code: str,
         *,
         target_year: int | None = None,
+        vehicle_type: VehicleType = VehicleType.CARS,
     ) -> FipePriceFetchResult:
         """Consulta oficial BrasilAPI pelo código FIPE (com normalização de 0 km 32000)."""
         safe_fipe_code = _validate_fipe_code(fipe_code)
@@ -327,6 +364,7 @@ class FipeClient:
                 model_year=model_year,
                 fuel=str(selected.get("combustivel", "Flex")).strip(),
                 reference_month=reference_month,
+                vehicle_type=vehicle_type,
             )
             history = [FipeHistoryPoint(month=reference_month, price_brl=price_brl)]
             return FipePriceFetchResult(
@@ -342,15 +380,19 @@ class FipeClient:
             logger.warning("BrasilAPI price(%s) falhou (%s).", safe_fipe_code, type(exc).__name__)
             raise FipeUnavailableError() from exc
 
-    async def _fetch_parallelum_history(
+    async def fetch_history(
         self,
         fipe_code: str,
         year_code: str,
+        *,
+        vehicle_type: VehicleType = VehicleType.CARS,
     ) -> list[FipeHistoryPoint]:
         """Busca série histórica recente (melhor esforço; não falha a cotação principal)."""
         safe_fipe = _validate_fipe_code(fipe_code)
         safe_year = _validate_catalog_code(year_code, "year_code")
-        history_url = f"{self.parallelum_base_url}/cars/{safe_fipe}/years/{safe_year}/history"
+        history_url = (
+            f"{self.parallelum_base_url}/{vehicle_type.value}/{safe_fipe}/years/{safe_year}/history"
+        )
         try:
             payload = await self._request_json(history_url, use_parallelum_headers=True)
         except (VehicleNotFoundError, httpx.HTTPError, ValueError):

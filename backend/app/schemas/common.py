@@ -5,6 +5,13 @@ from enum import StrEnum
 from pydantic import BaseModel, Field
 
 
+class VehicleType(StrEnum):
+    """Categorias de veículos suportadas na Tabela FIPE e nos motores de avaliação."""
+
+    CARS = "cars"
+    MOTORCYCLES = "motorcycles"
+
+
 class UF(StrEnum):
     """Todas as 27 Unidades Federativas do Brasil."""
 

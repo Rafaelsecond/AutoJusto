@@ -37,6 +37,7 @@ class EvaluationService:
             request.brand_code,
             request.model_code,
             request.year_code,
+            vehicle_type=request.vehicle_type,
         )
 
         pricing_output = self.pricing_engine.evaluate(
@@ -50,14 +51,20 @@ class EvaluationService:
                 history=request.history,
                 inspection=request.inspection,
                 asking_price_brl=request.asking_price_brl,
+                vehicle_type=request.vehicle_type,
             )
         )
 
-        initial_costs = calculate_initial_costs(fipe_data.price_brl, request.uf)
+        initial_costs = calculate_initial_costs(
+            fipe_data.price_brl,
+            request.uf,
+            vehicle_type=request.vehicle_type,
+        )
         market_links = build_market_links(
             brand=fipe_data.vehicle.brand,
             model=fipe_data.vehicle.model,
             model_year=fipe_data.vehicle.model_year,
+            vehicle_type=request.vehicle_type,
         )
 
         evaluation_id = str(uuid.uuid4())
@@ -119,6 +126,7 @@ class EvaluationService:
     ) -> None:
         record = AnonymousEvaluation(
             id=evaluation_id,
+            vehicle_type=request.vehicle_type.value,
             fipe_code=fipe_code,
             brand_name=brand_name,
             model_name=model_name,

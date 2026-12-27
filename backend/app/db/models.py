@@ -69,6 +69,7 @@ class AnonymousEvaluation(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True, nullable=False
     )
+    vehicle_type: Mapped[str] = mapped_column(String(20), nullable=False, default="cars")
     fipe_code: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
     brand_name: Mapped[str] = mapped_column(String(80), nullable=False)
     model_name: Mapped[str] = mapped_column(String(140), nullable=False)

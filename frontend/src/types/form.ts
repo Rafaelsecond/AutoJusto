@@ -3,12 +3,14 @@ import type {
   InspectionStatus,
   UF,
   VehicleCondition,
+  VehicleType,
 } from './api';
 import type { ParsedAdResult } from '../utils/adParser';
 
 export type VehicleInputMode = 'fipe' | 'paste';
 
 export interface VehicleFormDraft {
+  vehicleType: VehicleType;
   inputMode: VehicleInputMode;
   brandCode: string;
   modelCode: string;
@@ -26,8 +28,9 @@ export interface VehicleFormDraft {
   adExtraction: ParsedAdResult | null;
 }
 
-export function createInitialFormDraft(): VehicleFormDraft {
+export function createInitialFormDraft(vehicleType: VehicleType = 'cars'): VehicleFormDraft {
   return {
+    vehicleType,
     inputMode: 'fipe',
     brandCode: '',
     modelCode: '',
@@ -47,7 +50,7 @@ export function createInitialFormDraft(): VehicleFormDraft {
 }
 
 export function hasFormDraftData(draft: VehicleFormDraft): boolean {
-  const initial = createInitialFormDraft();
+  const initial = createInitialFormDraft(draft.vehicleType);
   return (
     draft.brandCode !== initial.brandCode ||
     draft.modelCode !== initial.modelCode ||

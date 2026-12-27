@@ -4,6 +4,7 @@ import re
 from urllib.parse import quote_plus
 
 from app.domain.market_links import _normalize_brand
+from app.schemas.common import VehicleType
 from app.schemas.dossier import ChronicIssue, DossierContent
 
 MAX_VISUAL_QUERY_LENGTH = 140
@@ -29,11 +30,13 @@ def build_fallback_visual_query(
     model: str,
     model_year: int,
     component: str,
+    vehicle_type: VehicleType = VehicleType.CARS,
 ) -> str:
     """Monta consulta de fallback clara em pt-BR caso a IA não forneça termo suficiente."""
     clean_brand = _normalize_brand(brand)
     short_model = " ".join(model.strip().split()[:3])
-    raw = f"{clean_brand} {short_model} {model_year} {component} como verificar"
+    prefix = "moto " if vehicle_type == VehicleType.MOTORCYCLES else ""
+    raw = f"{prefix}{clean_brand} {short_model} {model_year} {component} como verificar"
     return sanitize_visual_search_query(raw)
 
 
@@ -54,6 +57,7 @@ def enrich_dossier_visual_references(
     brand: str,
     model: str,
     model_year: int,
+    vehicle_type: VehicleType = VehicleType.CARS,
 ) -> DossierContent:
     """Garante query sanitizada e URLs determinísticas do servidor em cada ponto crônico."""
     enriched_issues: list[ChronicIssue] = []
@@ -65,6 +69,7 @@ def enrich_dossier_visual_references(
                 model=model,
                 model_year=model_year,
                 component=issue.component,
+                vehicle_type=vehicle_type,
             )
         video_url, image_url = build_visual_reference_urls(candidate_query)
         enriched_issues.append(

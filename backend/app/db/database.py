@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -51,12 +51,32 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+def _run_sqlite_micro_migrations(engine: Engine) -> None:
+    """Aplica micro-migrações idempotentes em bancos SQLite pré-existentes."""
+    if not engine.dialect.name.startswith("sqlite"):
+        return
+
+    with engine.begin() as conn:
+        columns = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(anonymous_evaluations)")).fetchall()
+        }
+        if columns and "vehicle_type" not in columns:
+            conn.execute(
+                text(
+                    "ALTER TABLE anonymous_evaluations "
+                    "ADD COLUMN vehicle_type VARCHAR(20) NOT NULL DEFAULT 'cars'"
+                )
+            )
+
+
 def init_db(engine: Engine) -> None:
-    """Garante a criação das tabelas declaradas no banco."""
+    """Garante a criação das tabelas declaradas e micro-migrações idempotentes no banco."""
     # Import local evita dependência circular mantendo modelos registrados em Base.metadata.
     from app.db import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _run_sqlite_micro_migrations(engine)
 
 
 def get_db(request: Request) -> Generator[Session]:

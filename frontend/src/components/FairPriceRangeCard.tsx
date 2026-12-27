@@ -8,6 +8,8 @@ interface FairPriceRangeCardProps {
 
 export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
   const { fair_price, fipe, opportunity } = evaluation;
+  const isMotorcycle = (evaluation.vehicle.vehicle_type ?? 'cars') === 'motorcycles';
+  const vehicleNoun = isMotorcycle ? 'esta moto' : 'este carro';
   const trend = fipe.trend_percent;
 
   const negotiationTip = (() => {
@@ -21,7 +23,7 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
       return `Ótima margem! Se a vistoria presencial confirmar tudo em dia, vale tentar fechar entre ${formatCurrency(Math.min(opportunity.asking_price_brl, fair_price.min_brl))} e ${formatCurrency(opportunity.asking_price_brl)}.`;
     }
     if (opportunity.verdict === 'preco_justo') {
-      return `O valor está alinhado ao perfil do carro. Usar pequenos gastos (pneus, revisão ou transferência) pode ajudar a puxar para perto de ${formatCurrency(fair_price.min_brl)}.`;
+      return `O valor está alinhado ao perfil ${isMotorcycle ? 'da moto' : 'do veículo'}. Usar pequenos gastos (${isMotorcycle ? 'pneus, kit relação ou transferência' : 'pneus, revisão ou transferência'}) pode ajudar a puxar para perto de ${formatCurrency(fair_price.min_brl)}.`;
     }
     return `Há espaço para negociar: tente levar a conversa para a casa de ${formatCurrency(fair_price.ideal_brl)} mostrando os ajustes de quilometragem e histórico.`;
   })();
@@ -75,7 +77,7 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
             {formatCurrency(fair_price.ideal_brl)}
           </p>
           <p className="mt-1 text-xs text-primary-on-container/85">
-            Ponto de equilíbrio para este carro
+            Ponto de equilíbrio para {vehicleNoun}
           </p>
         </div>
 

@@ -1,4 +1,4 @@
-import { Check, Gauge, MapPin, Plus, ShieldAlert } from 'lucide-react';
+import { Bike, Car, Check, Gauge, MapPin, Plus, ShieldAlert } from 'lucide-react';
 import { AiDossierSection } from '../components/AiDossierSection';
 import { DecisionSupportTabs } from '../components/DecisionSupportTabs';
 import { FairPriceRangeCard } from '../components/FairPriceRangeCard';
@@ -44,6 +44,7 @@ export function EvaluationResultView({
   onOpenChecklist,
 }: EvaluationResultViewProps) {
   const { vehicle, fipe, opportunity } = evaluation;
+  const isMotorcycle = (vehicle.vehicle_type ?? inputSnapshot.vehicle_type ?? 'cars') === 'motorcycles';
 
   return (
     <div className="panel-enter space-y-6">
@@ -52,6 +53,14 @@ export function EvaluationResultView({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-surface-on-variant">
+              <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-95 px-2.5 py-0.5 text-xs font-semibold text-primary-on-container">
+                {isMotorcycle ? (
+                  <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isMotorcycle ? 'Moto' : 'Carro'}</span>
+              </span>
               <span className="font-numeric rounded bg-surface-container px-2 py-0.5 font-semibold text-on-background">
                 FIPE {vehicle.fipe_code}
               </span>
@@ -107,8 +116,8 @@ export function EvaluationResultView({
                 disabled={comparatorLimitReached}
                 title={
                   comparatorLimitReached
-                    ? 'O comparador aceita até 4 carros. Remova um item para adicionar outro.'
-                    : 'Salvar este carro para comparar lado a lado'
+                    ? 'O comparador aceita até 4 veículos. Remova um item para adicionar outro.'
+                    : 'Salvar este veículo para comparar lado a lado'
                 }
                 className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${
                   comparatorLimitReached

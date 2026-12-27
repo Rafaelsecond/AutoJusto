@@ -102,4 +102,32 @@ describe('parseAdTextLocally', () => {
     expect(parseAdTextLocally('Carro conservado (SC)').uf).toBe('SC');
     expect(parseAdTextLocally('Polo 2020 1.800.000 km R$ 50.000').mileageKm).toBeNull();
   });
+
+  it('detecta anúncio de moto Yamaha Fazer como motorcycles e extrai campos', () => {
+    const result = parseAdTextLocally(
+      'Yamaha Fazer FZ25 2022 24.000 km R$ 19.500 - SP. Único dono, revisões em dia.',
+    );
+
+    expect(result.detectedVehicleType).toBe('motorcycles');
+    expect(result.brandHint).toBe('Yamaha');
+    expect(result.modelHint).toBe('Fazer');
+    expect(result.modelYear).toBe(2022);
+    expect(result.mileageKm).toBe(24000);
+    expect(result.askingPriceBrl).toBe(19500);
+    expect(result.uf).toBe('SP');
+  });
+
+  it('detecta Honda CG moto com alertas típicos de delivery e carenagem ralada', () => {
+    const result = parseAdTextLocally(
+      'Honda CG 160 Titan 2021 35 mil km R$ 14.200 (MG) usada em delivery, carenagem ralada de queda.',
+    );
+
+    expect(result.detectedVehicleType).toBe('motorcycles');
+    expect(result.brandHint).toBe('Honda');
+    expect(result.modelHint).toBe('CG');
+    const codes = result.alerts.map((a) => a.code);
+    expect(codes).toContain('AD_MOTO_APP_DELIVERY');
+    expect(codes).toContain('AD_MOTO_FALL');
+    expect(result.suggestedInspectionFlags).toContain('retoque_pintura');
+  });
 });

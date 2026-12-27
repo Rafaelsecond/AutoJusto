@@ -2,20 +2,21 @@
 
 **Descubra se o preço do veículo é justo em 30 segundos.**
 
-O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de carros usados no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — e sem exigir cadastro — o comprador cruza o valor oficial da Tabela FIPE com o estado real do carro, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
+O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de **carros e motos usados** no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — e sem exigir cadastro — o comprador cruza o valor oficial da Tabela FIPE com o estado real do veículo, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
 
 ---
 
 ## Principais Recursos do MVP
 
+- **Suporte completo a Carros e Motos:** seletor rápido `Carros` / `Motos` com consultas FIPE dedicadas, referência de quilometragem ajustada (`13.500 km/ano` carros, `9.000 km/ano` motos), alíquotas estaduais de IPVA próprias para motos, portais específicos (`MOTO.com.br`, Webmotors/OLX/ML Motos) e checklist presencial sob medida.
 - **Consulta FIPE ao vivo com cache e resiliência:** integração com a **Parallelum FIPE API v2** (primária) e fallback automático para a **BrasilAPI FIPE**, respaldados por cache local em banco de dados (7 dias para catálogo, 24h para cotações) com estratégia *stale-while-error* e histórico de tendência recente.
-- **Modo "Colar Anúncio" 100% local:** o comprador pode colar o texto de qualquer anúncio diretamente no navegador. Um parser local (Regex/heurísticas) extrai preço, ano, quilometragem e indícios de marca/modelo, além de sinalizar **palavras de alerta** (*leilão*, *sinistro*, *repasse*, *monta*, *abaixo da FIPE*, *sem garantia*) — sem enviar texto ou URLs de portais terceiros ao servidor.
+- **Modo "Colar Anúncio" 100% local + preservação do formulário:** o comprador pode colar o texto de qualquer anúncio diretamente no navegador. Um parser local (Regex/heurísticas) extrai preço, ano, quilometragem, tipo de veículo e indícios de marca/modelo, além de sinalizar **palavras de alerta** (*leilão*, *sinistro*, *repasse*, *monta*, *moto de app*, *abaixo da FIPE*, *sem garantia*) — sem enviar texto ou URLs de portais terceiros ao servidor. Os dados preenchidos permanecem salvos na sessão ao navegar entre telas até o usuário acionar **"Limpar pesquisa"**.
 - **Motor Híbrido Explicável (`heuristic-v1`):** calcula a **Faixa Justa** (*Mínimo / Ideal / Teto*) com base na FIPE, quilometragem, conservação, histórico documentado, Laudo Cautelar e liquidez regional (UF), exibindo o **Termômetro de Oportunidade** e a **decomposição (*waterfall*)** linha a linha em `R$` e `%`.
 - **Laudo Cautelar integrado ao cálculo:** considera status (`não feito`, `aprovado`, `aprovado com apontamentos`, `reprovado`) e apontamentos objetivos (`retoque de pintura`, `motor/câmbio`, `estrutural`, `leilão`, `sinistro`, `adulteração de km`) com alertas de risco claros.
-- **Dossiê Inteligente com IA (opcional e assíncrono):** resumo executivo, histórico no mercado, prós e contras, pontos crônicos por severidade e dicas de negociação gerados via Google Gemini, com cache de **30 dias** por modelo/ano e **degradação graciosa** (o app funciona 100% mesmo sem chave de IA).
-- **Custos Iniciais Estimados:** projeta IPVA (alíquota média da UF), taxa de transferência e reserva preventiva (3% do valor) para evitar surpresas no orçamento.
-- **Checklist Interativo de Vistoria Presencial (Mobile):** lista prática para levar na visita ao carro (Documentação, Lataria/Estrutura, Mecânica/Motor, Interior/Elétrica e Test-Drive), salva localmente no aparelho e enriquecida automaticamente com os pontos crônicos do modelo.
-- **Comparador Lado a Lado + Links de Mercado:** compare de **2 a 4 veículos** salvos no navegador (`localStorage`) destacando melhor oportunidade e menor custo total, além de atalhos pré-filtrados para conferir anúncios reais em Webmotors, OLX, Mercado Livre e iCarros.
+- **Dossiê Inteligente com IA (opcional e assíncrono):** resumo executivo (com alerta compacto para pontos crônicos críticos), histórico no mercado, prós e contras, pontos crônicos calibrados por severidade com **botões de vídeos no YouTube e fotos de referência**, e dicas de negociação gerados via Google Gemini, com cache de **30 dias** por modelo/ano e **degradação graciosa** (o app funciona 100% mesmo sem chave de IA).
+- **Custos Iniciais Estimados:** projeta IPVA (alíquota estadual de carros ou motos, com nota sobre isenção para baixas cilindradas), taxa de transferência e reserva preventiva (3% do valor) para evitar surpresas no orçamento.
+- **Checklist Interativo de Vistoria Presencial (Mobile):** listas dedicadas para **carros** e **motos** (incluindo batentes de guidão, kit relação, bengalas e pneus no modo moto), salvas localmente no aparelho e enriquecidas automaticamente com os pontos crônicos do modelo e seus links visuais.
+- **Comparador Lado a Lado + Links de Mercado:** compare de **2 a 4 veículos** salvos no navegador (`localStorage`) destacando melhor oportunidade e menor custo total, além de atalhos pré-filtrados para conferir anúncios reais em Webmotors, OLX, Mercado Livre, iCarros e MOTO.com.br.
 
 ---
 

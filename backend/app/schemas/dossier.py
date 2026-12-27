@@ -7,6 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.common import VehicleType
+
 _FIPE_CODE_RE = re.compile(r"^\d{6}-\d$")
 _BRAND_RE = re.compile(r"^[A-Za-zÀ-ÿ0-9 .\-/&()']+$")
 _MODEL_RE = re.compile(r"^[A-Za-zÀ-ÿ0-9 .\-/+&()']+$")
@@ -55,6 +57,7 @@ class DossierRequest(BaseModel):
     model: str = Field(..., min_length=1, max_length=100)
     model_year: int = Field(..., ge=1980)
     fuel: str = Field(..., min_length=1, max_length=30)
+    vehicle_type: VehicleType = VehicleType.CARS
 
     @field_validator("fipe_code")
     @classmethod
