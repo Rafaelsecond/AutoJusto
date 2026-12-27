@@ -38,12 +38,16 @@ RUN npm run build
 # --- Estágio final de produção (Nginx unprivileged, não-root na porta 8080) ---
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
 
+USER root
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-entrypoint.sh /usr/local/bin/nginx-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/nginx-entrypoint.sh && \
+    chmod 0755 /usr/local/bin/nginx-entrypoint.sh
 COPY --from=build /app/dist /usr/share/nginx/html
 
-# Mantém explicitamente o usuário não-root da imagem unprivileged (nginx / UID 101)
+# Retorna explicitamente ao usuário não-root da imagem unprivileged (nginx / UID 101)
 USER 101
 
 EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["/usr/local/bin/nginx-entrypoint.sh"]

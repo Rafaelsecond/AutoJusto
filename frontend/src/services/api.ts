@@ -11,10 +11,26 @@ import type {
 } from '../types/api';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
+const DEFAULT_TIMEOUT_MS = 30000;
+
+export interface AutoJustoRuntimeConfig {
+  API_BASE_URL?: string;
+}
+
+declare global {
+  interface Window {
+    __AUTOJUSTO_CONFIG__?: AutoJustoRuntimeConfig;
+  }
+}
 
 export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  return (configured?.trim() || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
+  const runtimeUrl =
+    typeof window !== 'undefined'
+      ? window.__AUTOJUSTO_CONFIG__?.API_BASE_URL?.trim()
+      : undefined;
+  const buildTimeUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  const resolved = runtimeUrl || buildTimeUrl || DEFAULT_API_BASE_URL;
+  return resolved.replace(/\/+$/, '');
 }
 
 export class ApiClientError extends Error {
@@ -48,7 +64,7 @@ async function requestJson<T>(
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
-  const { method = 'GET', body, timeoutMs = 15000, signal } = options;
+  const { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = options;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
@@ -139,7 +155,7 @@ export function fetchFipeBrands(
 ): Promise<FipeListResponse> {
   return requestJson<FipeListResponse>(
     `/api/v1/fipe/brands?vehicle_type=${encodeURIComponent(vehicleType)}`,
-    { timeoutMs: 12000, signal },
+    { timeoutMs: DEFAULT_TIMEOUT_MS, signal },
   );
 }
 
@@ -150,7 +166,7 @@ export function fetchFipeModels(
 ): Promise<FipeListResponse> {
   return requestJson<FipeListResponse>(
     `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models?vehicle_type=${encodeURIComponent(vehicleType)}`,
-    { timeoutMs: 12000, signal },
+    { timeoutMs: DEFAULT_TIMEOUT_MS, signal },
   );
 }
 
@@ -162,7 +178,7 @@ export function fetchFipeYears(
 ): Promise<FipeListResponse> {
   return requestJson<FipeListResponse>(
     `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years?vehicle_type=${encodeURIComponent(vehicleType)}`,
-    { timeoutMs: 12000, signal },
+    { timeoutMs: DEFAULT_TIMEOUT_MS, signal },
   );
 }
 
@@ -175,7 +191,7 @@ export function fetchFipePrice(
 ): Promise<FipePriceResponse> {
   return requestJson<FipePriceResponse>(
     `/api/v1/fipe/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years/${encodeURIComponent(yearCode)}?vehicle_type=${encodeURIComponent(vehicleType)}`,
-    { timeoutMs: 15000, signal },
+    { timeoutMs: DEFAULT_TIMEOUT_MS, signal },
   );
 }
 
@@ -186,7 +202,7 @@ export function evaluateVehicle(
   return requestJson<EvaluationResponse>('/api/v1/evaluations', {
     method: 'POST',
     body: payload,
-    timeoutMs: 15000,
+    timeoutMs: DEFAULT_TIMEOUT_MS,
     signal,
   });
 }
@@ -198,14 +214,14 @@ export function fetchAiDossier(
   return requestJson<DossierResponse>('/api/v1/dossier', {
     method: 'POST',
     body: payload,
-    timeoutMs: 35000,
+    timeoutMs: 45000,
     signal,
   });
 }
 
 export const api = {
   checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
-    return requestJson<HealthResponse>('/api/v1/health', { timeoutMs: 8000, signal });
+    return requestJson<HealthResponse>('/api/v1/health', { timeoutMs: 15000, signal });
   },
 
   fetchFipeBrands,

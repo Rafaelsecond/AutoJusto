@@ -54,6 +54,7 @@ flowchart LR
 - [Arquitetura de Software completa](docs/arquitetura.md) — fluxos, estrutura de diretórios, contratos `/api/v1` e modelagem de dados.
 - [Design System (Stitch Reference)](docs/design-system.md) — paleta semântica, tipografia, grid responsivo e tom de voz.
 - [Guia de Uso e Manutenção](docs/guia-uso-e-manutencao.md) — guia prático para compradores, evolução do motor de preços, versionamento de prompts, atualização de IPVA, migração para PostgreSQL e glossário.
+- [Guia de Deploy no Google Cloud Run & PWA](docs/deploy-cloud-run.md) — passo a passo para publicar `autojusto-api` e `autojusto-web` no Free Tier do Cloud Run e instalar como PWA no Android.
 - **ADRs (Architecture Decision Records):**
   - [ADR 0001 — Arquitetura Monólito Modular e Stack (FastAPI + React/Vite)](docs/adr/0001-arquitetura-e-stack.md)
   - [ADR 0002 — Motor Híbrido Explicável sem Machine Learning no MVP](docs/adr/0002-motor-hibrido-explicavel-sem-ml-no-mvp.md)

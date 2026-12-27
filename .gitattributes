@@ -1,0 +1,4 @@
+# Garante LF em scripts shell e Dockerfiles mesmo no Windows (evita erro #!/bin/sh\r no Cloud Run)
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf

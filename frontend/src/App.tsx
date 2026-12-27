@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 import { ExportPdfModal } from './components/ExportPdfModal';
 import { Header } from './components/Header';
 import { HowItWorksModal } from './components/HowItWorksModal';
@@ -9,6 +10,7 @@ import {
   getValidChecklistIds,
   sortChronicIssues,
 } from './data/checklistItems';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { ChecklistView } from './pages/ChecklistView';
 import { ComparatorView } from './pages/ComparatorView';
 import { EvaluationResultView } from './pages/EvaluationResultView';
@@ -88,6 +90,7 @@ export function App() {
   const [printJob, setPrintJob] = useState<PrintReportJob | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const { canInstall, installApp } = usePwaInstall();
 
   const triggerToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -587,11 +590,28 @@ export function App() {
         </main>
 
         <footer className="border-t border-outline-variant bg-surface-bright py-5">
-          <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-2 px-4 text-xs text-surface-on-variant sm:px-6">
+          <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-3 px-4 text-xs text-surface-on-variant sm:px-6">
             <span>AutoJusto · Avaliação transparente baseada na Tabela FIPE oficial</span>
-            <span>
-              Seus anúncios, orçamentos, checklist e comparador ficam salvos apenas no seu navegador
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                Seus anúncios, orçamentos, checklist e comparador ficam salvos apenas no seu
+                navegador
+              </span>
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void installApp().then((accepted) => {
+                      if (accepted) triggerToast('AutoJusto instalado no seu dispositivo!');
+                    });
+                  }}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-primary/35 bg-primary-95 px-3 py-1.5 text-xs font-semibold text-primary-on-container hover:border-primary hover:bg-primary hover:text-primary-on focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Instalar app</span>
+                </button>
+              )}
+            </div>
           </div>
         </footer>
 

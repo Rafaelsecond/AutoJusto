@@ -1,15 +1,16 @@
 # ==============================================================================
-# Backend Dockerfile — FastAPI + Python 3.14 (slim, usuário não-root)
+# Backend Dockerfile — FastAPI + Python 3.14 (Cloud Run & Local, não-root)
 # ==============================================================================
-# Estrutura base preparada na Fase 1; o pacote "app/" será adicionado na Fase 2.
-# Para incluir o SDK opcional do Gemini no build:
-#   docker build --build-arg INSTALL_EXTRAS="[ai]" ./backend
+# Inclui o extra opcional [ai] (google-genai) por padrão para deploy direto no
+# Google Cloud Run (o app opera em degradação graciosa sem GEMINI_API_KEY).
+# Para omitir o SDK de IA no build:
+#   docker build --build-arg INSTALL_EXTRAS="" ./backend
 # ==============================================================================
 
 ARG PYTHON_VERSION=3.14
 FROM python:${PYTHON_VERSION}-slim
 
-ARG INSTALL_EXTRAS=""
+ARG INSTALL_EXTRAS="[ai]"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -35,7 +36,8 @@ RUN pip install --upgrade pip && \
 
 USER appuser
 
-EXPOSE 8000
+EXPOSE 8080
 
+# Respeita a variável PORT injetada pelo Google Cloud Run (padrão local: 8000)
 # LGPD: --no-access-log evita registrar IPs de clientes em stdout por padrão
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]

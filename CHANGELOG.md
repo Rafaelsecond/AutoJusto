@@ -5,6 +5,22 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 O formato segue as recomendações de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o versionamento adota [Versionamento Semântico (SemVer)](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-27
+
+Preparação completa da **Etapa 1 Mobile & Nuvem**: **PWA Instalável** (Android/iOS) e containers prontos para **Google Cloud Run**.
+
+### Adicionado
+
+- **PWA Instalável (`frontend/public/`, `frontend/src/`):**
+  - Manifesto completo (`manifest.webmanifest`), ícones PNG oficiais do AutoJusto (`192x192`, `512x512`, `maskable-512` e `apple-touch-icon`), meta tags mobile e **Service Worker seguro** (`sw.js`, sem cache de `/api/` nem `/config.js`).
+  - Hook `usePwaInstall` e botão discreto **"Instalar app"** no rodapé quando suportado pelo navegador.
+- **Google Cloud Run Ready (`backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `frontend/nginx-entrypoint.sh`):**
+  - `backend/Dockerfile`: instala `[ai]` por padrão e respeita porta dinâmica `${PORT:-8000}` do Cloud Run mantendo usuário não-root e `--no-access-log`.
+  - `frontend/Dockerfile` + `nginx-entrypoint.sh`: injeção segura em *runtime* da variável `API_BASE_URL` via `/tmp/config.js` (compatível com Nginx não-root `USER 101`, CSP estrito e deploy direto do GitHub), mais timeout padrão de `30s` em `api.ts` para folga de *cold start*.
+  - Guia passo a passo completo em `docs/deploy-cloud-run.md` (Console Web + Cloud Shell) e `.gitattributes` travando LF em scripts shell/Dockerfiles.
+- **Qualidade e Testes:**
+  - Suíte ampliada para **121 testes automatizados** (`71` backend + `50` frontend).
+
 ## [0.3.1] - 2026-12-27
 
 Migração da exportação para **PDF Vetorial Nativo** com download direto, links clicáveis garantidos e rodada completa de **Quality Gate escrutinador (QA + AppSec)**.
