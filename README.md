@@ -46,7 +46,7 @@ flowchart LR
 | Camada | Stack Principal | Papel |
 | :--- | :--- | :--- |
 | **Backend** | Python 3.11+ (alvo 3.14), FastAPI, Pydantic v2, SQLAlchemy 2, `httpx`, `google-genai` (opcional) | Catálogo FIPE com cache/fallback, motor explicável (`heuristic-v1`), custos iniciais, telemetria anônima e Dossiê IA. |
-| **Frontend** | React 19, TypeScript 5, Vite, Tailwind CSS, Lucide React | Interface *mobile-first*, parser local de anúncios, Termômetro, *waterfall*, checklist presencial e comparador. |
+| **Frontend** | React 19, TypeScript 5, Vite, Tailwind CSS, Lucide React, `jsPDF` (lazy-loaded) | Interface *mobile-first*, parser local de anúncios, Termômetro, *waterfall*, checklist presencial, comparador, Meus Orçamentos e PDF vetorial com links clicáveis. |
 | **Banco de Dados** | SQLite no MVP (`data/avaliador.db`) → PostgreSQL em produção | Cache FIPE, cache do Dossiê IA (30 dias) e telemetria 100% anônima (`anonymous_evaluations`). |
 
 ### Documentação Técnica e Decisões Arquiteturais
@@ -151,7 +151,7 @@ Para ativar o **Dossiê Inteligente**:
    GEMINI_API_KEY=sua_chave_aqui
    GEMINI_MODEL=gemini-3.5-flash-lite
    ```
-3. Reinicie o servidor backend. Você pode confirmar que a IA está ativa verificando `"ai_enabled": true` em `GET http://localhost:8000/api/v1/health`.
+3. Reinicie o servidor backend. Você pode confirmar que a IA está ativa verificando `"ai_enabled": true` em `GET http://localhost:8000/api/v1/health`. Caso o modelo principal oscile com `503`, o cliente aciona automaticamente o fallback `gemini-3.1-flash-lite`.
 
 *(Opcional)* Para ampliar o limite diário da API FIPE primária (~1.000 req/dia), você também pode informar `FIPE_API_TOKEN` no `.env` do backend. Nunca coloque chaves ou tokens em `frontend/.env`, pois variáveis `VITE_*` são públicas no navegador.
 
@@ -167,7 +167,7 @@ Na raiz do repositório:
 .\scripts\check.ps1
 ```
 
-Esse comando executa sequencialmente:
+Esse comando executa sequencialmente (**118 testes automatizados** atualmente: `71` backend + `47` frontend):
 1. `ruff check .` (lint Python no backend)
 2. `ruff format --check .` (formatação Python no backend)
 3. `pytest` (testes unitários e de integração do backend)
@@ -204,6 +204,7 @@ npm run build
 ```text
 Avaliador_carros_usados/
 ├── README.md                  # Visão geral e guia rápido (este arquivo)
+├── CHANGELOG.md               # Histórico de versões (v0.1.0 até v0.3.1)
 ├── .env.example               # Modelo de variáveis de ambiente do projeto
 ├── docker-compose.yml         # Ambiente integrado Backend + Frontend
 ├── docs/
@@ -221,7 +222,8 @@ Avaliador_carros_usados/
 │   └── tests/                 # unit/ e integration/
 ├── frontend/                  # SPA React + TypeScript + Vite + Tailwind CSS
 │   ├── .env.example           # Variável pública VITE_API_BASE_URL
-│   ├── Dockerfile             # Multi-stage dev (Vite) e prod (Nginx)
+│   ├── Dockerfile             # Multi-stage dev (Vite não-root) e prod (Nginx unprivileged)
+│   ├── nginx.conf             # Fallback SPA e cabeçalhos de segurança (CSP, X-Frame-Options)
 │   └── src/                   # components/, data/, pages/, services/, types/, utils/
 └── data/                      # Banco SQLite local em runtime (ignorado no Git)
 ```
@@ -233,7 +235,7 @@ Avaliador_carros_usados/
 ### Privacidade e LGPD
 - **Sem cadastro obrigatório:** o uso no MVP é totalmente anônimo.
 - **Zero coleta de PII:** o sistema não solicita nem armazena nome, CPF, e-mail, telefone, placa, RENAVAM, endereço IP ou texto de anúncios colados.
-- **Dados do usuário ficam no dispositivo:** o comparador (até 4 veículos) e o checklist de vistoria presencial são salvos exclusivamente no `localStorage` do navegador.
+- **Dados do usuário ficam no dispositivo:** o comparador (até 4 veículos), **Meus Orçamentos** (até 20 avaliações com backup `.json`) e o checklist de vistoria presencial são salvos exclusivamente no `localStorage` do navegador (e o rascunho da busca no `sessionStorage`).
 - **Telemetria estritamente anônima:** apenas metadados agregados da avaliação (modelo FIPE, ano, UF, km, faixa justa e veredito) são registrados em `anonymous_evaluations` para futura calibração do motor.
 
 ### Segurança por Design
