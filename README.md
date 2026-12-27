@@ -2,7 +2,7 @@
 
 **Descubra se o preço do veículo é justo em 30 segundos.**
 
-O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de **carros e motos usados** no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — e sem exigir cadastro — o comprador cruza o valor oficial da Tabela FIPE com o estado real do veículo, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
+O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de **carros e motos usados** no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — o comprador cruza o valor oficial da Tabela FIPE com o estado real do veículo, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
 
 ---
 
