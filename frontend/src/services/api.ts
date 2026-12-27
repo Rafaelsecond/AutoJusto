@@ -11,7 +11,7 @@ import type {
 } from '../types/api';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
-const DEFAULT_TIMEOUT_MS = 30000;
+const DEFAULT_TIMEOUT_MS = 65000;
 
 export interface AutoJustoRuntimeConfig {
   API_BASE_URL?: string;
@@ -129,7 +129,7 @@ async function requestJson<T>(
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiClientError({
         message:
-          'A consulta demorou mais que o esperado. Verifique sua conexão e tente novamente.',
+          'O servidor demorou para responder (pode estar acordando após um período sem uso). Tente novamente em alguns segundos.',
         status: 0,
         code: 'TIMEOUT',
         isNetworkError: true,
@@ -214,14 +214,14 @@ export function fetchAiDossier(
   return requestJson<DossierResponse>('/api/v1/dossier', {
     method: 'POST',
     body: payload,
-    timeoutMs: 45000,
+    timeoutMs: 70000,
     signal,
   });
 }
 
 export const api = {
   checkHealth(signal?: AbortSignal): Promise<HealthResponse> {
-    return requestJson<HealthResponse>('/api/v1/health', { timeoutMs: 15000, signal });
+    return requestJson<HealthResponse>('/api/v1/health', { timeoutMs: DEFAULT_TIMEOUT_MS, signal });
   },
 
   fetchFipeBrands,
