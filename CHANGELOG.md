@@ -5,6 +5,22 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 O formato segue as recomendações de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o versionamento adota [Versionamento Semântico (SemVer)](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] - 2026-12-26
+
+Persistência local de orçamentos (com backup `.json`) e geração de **Relatórios em PDF Editoriais** (Individual e Comparativo).
+
+### Adicionado
+
+- **Meus Orçamentos (`localStorage` + Backup `.json`):**
+  - Tela dedicada **Meus Orçamentos** (`SavedBudgetsView.tsx`) acessível pelo cabeçalho (`Orçamentos (N)`), salvando até **20 avaliações** completas no dispositivo — incluindo apelido opcional (até 60 caracteres), Dossiê IA já carregado e vínculo com o Checklist.
+  - Ações rápidas por orçamento: abrir laudo instantaneamente, enviar para o Comparador, editar apelido inline, gerar PDF individual e excluir.
+  - **Exportar / Importar backup (`.json`)** com validação defensiva rigorosa (limite de 1 MB, checagem de schema, sanitização de URLs por allowlist e mesclagem sem duplicatas), facilitando migrar orçamentos entre PC e smartphone sem exigir conta nem servidor.
+- **Relatório PDF Editorial A4 (`PrintableReport.tsx` + `@media print`):**
+  - Layout editorial minimalista e 100% vetorial (texto selecionável, links clicáveis, quebras de página limpas e nome de arquivo sugerido automaticamente), exibindo diagnóstico FIPE, Faixa Justa, decomposição passo a passo, alertas/laudo cautelar, Dossiê IA completo, custos iniciais, Checklist presencial com itens marcados (`[✓]`/`[ ]`) e aviso ético.
+  - **Exportação no Comparador (`ExportPdfModal.tsx`):** permite selecionar quais veículos incluir e alternar entre **Relatório Unificado (1 documento completo)** — quadro comparativo lado a lado seguido das fichas detalhadas em páginas próprias — ou **Documentos Separados (por veículo)** como pesquisas isoladas.
+- **Qualidade e Testes:**
+  - Suíte ampliada para **109 testes automatizados** (`70` backend + `39` frontend).
+
 ## [0.2.0] - 2026-12-26
 
 Evolução funcional do **AutoJusto** com suporte completo a **Motos**, maior profundidade no Dossiê IA e refinamentos de usabilidade.

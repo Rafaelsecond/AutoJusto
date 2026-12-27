@@ -59,7 +59,7 @@ export type AlertSeverity = 'critical' | 'warning' | 'info';
 
 export type ChronicSeverity = 'alta' | 'media' | 'baixa';
 
-export type AppView = 'input' | 'result' | 'checklist' | 'comparator';
+export type AppView = 'input' | 'result' | 'checklist' | 'comparator' | 'budgets';
 
 export interface HealthResponse {
   status: string;
@@ -258,6 +258,7 @@ export interface SavedComparisonItem {
     inspection_flags: InspectionFlag[];
   };
   evaluation: EvaluationResponse;
+  dossier?: DossierResponse | null;
 }
 
 export interface ChecklistProgress {

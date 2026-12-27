@@ -1,4 +1,4 @@
-import { Award, Bike, Car, Eye, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react';
+import { Award, Bike, Car, Eye, FileDown, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react';
 import type { SavedComparisonItem } from '../types/api';
 import { findBestOpportunityId, findLowestInitialCostsId } from '../utils/comparator';
 import {
@@ -14,6 +14,7 @@ interface ComparatorViewProps {
   onOpenEvaluation: (item: SavedComparisonItem) => void;
   onRemoveItem: (evaluationId: string) => void;
   onNewEvaluation: () => void;
+  onOpenExportModal: () => void;
 }
 
 export function ComparatorView({
@@ -21,6 +22,7 @@ export function ComparatorView({
   onOpenEvaluation,
   onRemoveItem,
   onNewEvaluation,
+  onOpenExportModal,
 }: ComparatorViewProps) {
   const bestOpportunityId = findBestOpportunityId(items);
   const lowestCostId = findLowestInitialCostsId(items);
@@ -40,16 +42,29 @@ export function ComparatorView({
           </p>
         </div>
 
-        {items.length < MAX_COMPARISON_ITEMS && (
-          <button
-            type="button"
-            onClick={onNewEvaluation}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded bg-primary px-4 py-2.5 text-sm font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Avaliar outro veículo</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={onOpenExportModal}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded border border-primary/40 bg-primary-95/70 px-4 py-2.5 text-sm font-semibold text-primary-on-container hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <FileDown className="h-4 w-4" aria-hidden="true" />
+              <span>Exportar Relatório (PDF)</span>
+            </button>
+          )}
+
+          {items.length < MAX_COMPARISON_ITEMS && (
+            <button
+              type="button"
+              onClick={onNewEvaluation}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded bg-primary px-4 py-2.5 text-sm font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Avaliar outro veículo</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Estado vazio / menos de 2 veículos */}

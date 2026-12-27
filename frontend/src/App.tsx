@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExportPdfModal } from './components/ExportPdfModal';
 import { Header } from './components/Header';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { PageNavBar, type PageNavAction } from './components/PageNavBar';
+import { PrintableReport } from './components/PrintableReport';
 import { getTotalChecklistCount, getValidChecklistIds } from './data/checklistItems';
 import { ChecklistView } from './pages/ChecklistView';
 import { ComparatorView } from './pages/ComparatorView';
 import { EvaluationResultView } from './pages/EvaluationResultView';
+import { SavedBudgetsView } from './pages/SavedBudgetsView';
 import { VehicleInputView } from './pages/VehicleInputView';
 import { api, ApiClientError } from './services/api';
 import type {
@@ -15,19 +18,30 @@ import type {
   EvaluationResponse,
   SavedComparisonItem,
 } from './types/api';
+import type { PrintReportJob, ReportVehicleEntry, SavedBudget } from './types/budget';
 import { createInitialFormDraft, type VehicleFormDraft } from './types/form';
+import { buildPrintDocumentTitle, triggerBrowserPrint } from './utils/printReport';
 import {
   clearFormDraft,
   isInComparison,
+  isInSavedBudgets,
   loadChecklistProgress,
   loadComparisons,
   loadFormDraft,
   loadLastEvaluation,
+  loadSavedBudgets,
   MAX_COMPARISON_ITEMS,
+  MAX_SAVED_BUDGETS,
+  mergeImportedBudgets,
   removeComparison,
+  removeSavedBudget,
+  saveBudget,
   saveComparison,
   saveFormDraft,
   saveLastEvaluation,
+  updateBudgetDossier,
+  updateBudgetNickname,
+  updateComparisonDossier,
 } from './utils/storage';
 
 export function App() {
@@ -35,6 +49,7 @@ export function App() {
 
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Rascunho persistido do formulário na sessão (não perde dados ao navegar entre telas)
   const [formDraft, setFormDraft] = useState<VehicleFormDraft>(() => loadFormDraft());
@@ -57,13 +72,19 @@ export function App() {
   const [dossierError, setDossierError] = useState<string | null>(null);
   const dossierAbortRef = useRef<AbortController | null>(null);
 
-  // Comparador e progresso do checklist (localStorage)
+  // Comparador, Meus Orçamentos e progresso do checklist (localStorage)
   const [comparisons, setComparisons] = useState<SavedComparisonItem[]>(() => loadComparisons());
+  const [savedBudgets, setSavedBudgets] = useState<SavedBudget[]>(() => loadSavedBudgets());
   const [checklistCheckedIds, setChecklistCheckedIds] = useState<string[]>(() =>
     initialStored?.evaluation
       ? loadChecklistProgress(initialStored.evaluation.evaluation_id).checkedIds
       : [],
   );
+
+  // Job ativo de impressão / exportação PDF
+  const [printJob, setPrintJob] = useState<PrintReportJob | null>(null);
+  const printCleanupRef = useRef<(() => void) | null>(null);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const triggerToast = useCallback((message: string) => {
@@ -113,6 +134,10 @@ export function App() {
         if (controller.signal.aborted) return;
         setDossierData(response);
         setDossierStatus('loaded');
+
+        // Sincroniza automaticamente o dossiê recém-carregado com Orçamentos e Comparador se já salvos
+        setSavedBudgets(updateBudgetDossier(evaluation.evaluation_id, response));
+        setComparisons(updateComparisonDossier(evaluation.evaluation_id, response));
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -134,8 +159,36 @@ export function App() {
   useEffect(() => {
     return () => {
       dossierAbortRef.current?.abort();
+      printCleanupRef.current?.();
     };
   }, []);
+
+  const startPrintJob = useCallback((job: PrintReportJob) => {
+    printCleanupRef.current?.();
+    setPrintJob(job);
+    const title = buildPrintDocumentTitle(job);
+    printCleanupRef.current = triggerBrowserPrint(title);
+  }, []);
+
+  function buildReportEntry(
+    evaluation: EvaluationResponse,
+    inputSnapshot: SavedComparisonItem['inputSnapshot'],
+    dossier: DossierResponse | null,
+    nickname?: string,
+  ): ReportVehicleEntry {
+    const budgetMatch = savedBudgets.find((b) => b.id === evaluation.evaluation_id);
+    const resolvedDossier = dossier ?? budgetMatch?.dossier ?? null;
+    const resolvedNickname = nickname ?? budgetMatch?.nickname ?? '';
+
+    return {
+      id: evaluation.evaluation_id,
+      nickname: resolvedNickname,
+      evaluation,
+      dossier: resolvedDossier,
+      inputSnapshot,
+      checkedChecklistIds: loadChecklistProgress(evaluation.evaluation_id).checkedIds,
+    };
+  }
 
   async function handleSubmitEvaluation(request: EvaluationRequest) {
     setIsEvaluating(true);
@@ -186,11 +239,28 @@ export function App() {
       savedAt: new Date().toISOString(),
       inputSnapshot: currentInputSnapshot,
       evaluation: currentEvaluation,
+      dossier: dossierData,
     });
 
     setComparisons(result.items);
     if (result.added) {
       triggerToast('Veículo adicionado ao Comparador!');
+    } else if (result.reason === 'limit') {
+      triggerToast(`O comparador aceita até ${MAX_COMPARISON_ITEMS} veículos por vez.`);
+    }
+  }
+
+  function handleAddBudgetToComparator(budget: SavedBudget) {
+    const result = saveComparison({
+      id: budget.id,
+      savedAt: new Date().toISOString(),
+      inputSnapshot: budget.inputSnapshot,
+      evaluation: budget.evaluation,
+      dossier: budget.dossier,
+    });
+    setComparisons(result.items);
+    if (result.added) {
+      triggerToast('Orçamento enviado ao Comparador!');
     } else if (result.reason === 'limit') {
       triggerToast(`O comparador aceita até ${MAX_COMPARISON_ITEMS} veículos por vez.`);
     }
@@ -202,13 +272,121 @@ export function App() {
     triggerToast('Veículo removido do Comparador.');
   }
 
-  function handleOpenComparisonEvaluation(item: SavedComparisonItem) {
-    setCurrentEvaluation(item.evaluation);
-    setCurrentInputSnapshot(item.inputSnapshot);
-    setChecklistCheckedIds(loadChecklistProgress(item.evaluation.evaluation_id).checkedIds);
+  function handleSaveCurrentBudget(nickname: string) {
+    if (!currentEvaluation || !currentInputSnapshot) return;
+
+    const result = saveBudget({
+      id: currentEvaluation.evaluation_id,
+      savedAt: new Date().toISOString(),
+      nickname,
+      evaluation: currentEvaluation,
+      dossier: dossierData,
+      inputSnapshot: currentInputSnapshot,
+    });
+
+    setSavedBudgets(result.items);
+    if (result.saved) {
+      triggerToast(
+        result.updated
+          ? 'Orçamento atualizado em Meus Orçamentos!'
+          : 'Orçamento salvo em Meus Orçamentos!',
+      );
+    } else if (result.reason === 'limit') {
+      triggerToast(`Você atingiu o limite de ${MAX_SAVED_BUDGETS} orçamentos salvos.`);
+    }
+  }
+
+  function handleUpdateBudgetNickname(budgetId: string, nickname: string) {
+    const next = updateBudgetNickname(budgetId, nickname);
+    setSavedBudgets(next);
+    triggerToast('Apelido atualizado!');
+  }
+
+  function handleDeleteBudget(budgetId: string) {
+    const next = removeSavedBudget(budgetId);
+    setSavedBudgets(next);
+    triggerToast('Orçamento excluído.');
+  }
+
+  function handleImportBudgets(imported: SavedBudget[]) {
+    const result = mergeImportedBudgets(imported);
+    setSavedBudgets(result.items);
+    return result;
+  }
+
+  function openStoredVehicle(
+    evaluation: EvaluationResponse,
+    inputSnapshot: SavedComparisonItem['inputSnapshot'],
+    storedDossier?: DossierResponse | null,
+  ) {
+    dossierAbortRef.current?.abort();
+    setCurrentEvaluation(evaluation);
+    setCurrentInputSnapshot(inputSnapshot);
+    setChecklistCheckedIds(loadChecklistProgress(evaluation.evaluation_id).checkedIds);
     setCurrentView('result');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    loadDossierForEvaluation(item.evaluation);
+
+    if (storedDossier?.status === 'ready' && storedDossier.dossier) {
+      setDossierData(storedDossier);
+      setDossierError(null);
+      setDossierStatus('loaded');
+    } else {
+      loadDossierForEvaluation(evaluation);
+    }
+  }
+
+  function handleOpenComparisonEvaluation(item: SavedComparisonItem) {
+    openStoredVehicle(item.evaluation, item.inputSnapshot, item.dossier);
+  }
+
+  function handleOpenBudget(budget: SavedBudget) {
+    openStoredVehicle(budget.evaluation, budget.inputSnapshot, budget.dossier);
+  }
+
+  function handleExportCurrentPdf() {
+    if (!currentEvaluation || !currentInputSnapshot) return;
+    const entry = buildReportEntry(currentEvaluation, currentInputSnapshot, dossierData);
+    startPrintJob({
+      mode: 'single',
+      item: entry,
+      issuedAt: new Date().toISOString(),
+    });
+  }
+
+  function handleExportBudgetPdf(budget: SavedBudget) {
+    const entry = buildReportEntry(
+      budget.evaluation,
+      budget.inputSnapshot,
+      budget.dossier,
+      budget.nickname,
+    );
+    startPrintJob({
+      mode: 'single',
+      item: entry,
+      issuedAt: new Date().toISOString(),
+    });
+  }
+
+  function handleExportUnifiedPdf(selectedItems: SavedComparisonItem[]) {
+    if (selectedItems.length === 0) return;
+    const entries = selectedItems.map((item) =>
+      buildReportEntry(item.evaluation, item.inputSnapshot, item.dossier ?? null),
+    );
+    setIsExportModalOpen(false);
+    startPrintJob(
+      entries.length === 1
+        ? { mode: 'single', item: entries[0], issuedAt: new Date().toISOString() }
+        : { mode: 'comparison', items: entries, issuedAt: new Date().toISOString() },
+    );
+  }
+
+  function handleExportSingleFromComparator(item: SavedComparisonItem) {
+    const entry = buildReportEntry(item.evaluation, item.inputSnapshot, item.dossier ?? null);
+    startPrintJob({
+      mode: 'single',
+      item: entry,
+      issuedAt: new Date().toISOString(),
+    });
   }
 
   function navigateTo(view: AppView) {
@@ -262,6 +440,14 @@ export function App() {
           next: { label: 'Nova avaliação', onClick: () => navigateTo('input') },
           stepIndicator: 'Etapa 4 de 4 · Comparador',
         };
+      case 'budgets':
+        return {
+          back: currentEvaluation
+            ? { label: 'Voltar para o laudo', onClick: () => navigateTo('result') }
+            : { label: 'Voltar para a entrada', onClick: () => navigateTo('input') },
+          next: { label: 'Ir para o comparador', onClick: () => navigateTo('comparator') },
+          stepIndicator: 'Meus Orçamentos salvos',
+        };
     }
   })();
 
@@ -269,94 +455,143 @@ export function App() {
     ? isInComparison(currentEvaluation.evaluation_id, comparisons)
     : false;
 
-  return (
-    <div className="flex min-h-screen flex-col bg-background text-on-background">
-      <Header
-        currentView={currentView}
-        comparisonCount={comparisons.length}
-        onNavigateHome={() => navigateTo('input')}
-        onOpenComparator={() => navigateTo('comparator')}
-        onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
-      />
+  const activeSavedBudget = currentEvaluation
+    ? savedBudgets.find((b) => b.id === currentEvaluation.evaluation_id)
+    : undefined;
+  const activeIsSavedBudget = currentEvaluation
+    ? isInSavedBudgets(currentEvaluation.evaluation_id, savedBudgets)
+    : false;
+  const comparedIdsSet = useMemo(() => new Set(comparisons.map((c) => c.id)), [comparisons]);
 
-      <main className="mx-auto w-full max-w-content flex-1 px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
-        <PageNavBar
-          back={navConfig.back}
-          next={navConfig.next}
-          stepIndicator={navConfig.stepIndicator}
+  return (
+    <>
+      <div className="flex min-h-screen flex-col bg-background text-on-background no-print">
+        <Header
+          currentView={currentView}
+          comparisonCount={comparisons.length}
+          savedBudgetsCount={savedBudgets.length}
+          onNavigateHome={() => navigateTo('input')}
+          onOpenBudgets={() => navigateTo('budgets')}
+          onOpenComparator={() => navigateTo('comparator')}
+          onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
         />
 
-        {toastMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-4 rounded-md border border-primary/30 bg-primary-95 px-4 py-2.5 text-sm font-medium text-primary-on-container"
-          >
-            {toastMessage}
+        <main className="mx-auto w-full max-w-content flex-1 px-4 pb-12 pt-4 sm:px-6 sm:pt-6">
+          <PageNavBar
+            back={navConfig.back}
+            next={navConfig.next}
+            stepIndicator={navConfig.stepIndicator}
+          />
+
+          {toastMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-4 rounded-md border border-primary/30 bg-primary-95 px-4 py-2.5 text-sm font-medium text-primary-on-container"
+            >
+              {toastMessage}
+            </div>
+          )}
+
+          {currentView === 'input' && (
+            <VehicleInputView
+              draft={formDraft}
+              onDraftChange={handleDraftChange}
+              onResetDraft={handleResetFormDraft}
+              isSubmitting={isEvaluating}
+              submitError={evaluationError}
+              onSubmitEvaluation={handleSubmitEvaluation}
+            />
+          )}
+
+          {currentView === 'result' && currentEvaluation && currentInputSnapshot && (
+            <EvaluationResultView
+              evaluation={currentEvaluation}
+              inputSnapshot={currentInputSnapshot}
+              isInComparator={activeInComparator}
+              comparatorLimitReached={comparisons.length >= MAX_COMPARISON_ITEMS}
+              onAddToComparator={handleAddToComparator}
+              onOpenComparator={() => navigateTo('comparator')}
+              isSavedBudget={activeIsSavedBudget}
+              savedBudgetNickname={activeSavedBudget?.nickname ?? ''}
+              budgetsLimitReached={savedBudgets.length >= MAX_SAVED_BUDGETS}
+              onSaveBudget={handleSaveCurrentBudget}
+              onOpenBudgets={() => navigateTo('budgets')}
+              onExportPdf={handleExportCurrentPdf}
+              dossierStatus={dossierStatus}
+              dossierData={dossierData}
+              dossierError={dossierError}
+              onRetryDossier={() => loadDossierForEvaluation(currentEvaluation)}
+              checklistCheckedCount={checklistCheckedCount}
+              checklistTotalCount={checklistTotalCount}
+              onOpenChecklist={() => navigateTo('checklist')}
+            />
+          )}
+
+          {currentView === 'checklist' && currentEvaluation && (
+            <ChecklistView
+              evaluation={currentEvaluation}
+              chronicIssues={chronicIssues}
+              onProgressChange={() =>
+                setChecklistCheckedIds(
+                  loadChecklistProgress(currentEvaluation.evaluation_id).checkedIds,
+                )
+              }
+            />
+          )}
+
+          {currentView === 'comparator' && (
+            <ComparatorView
+              items={comparisons}
+              onOpenEvaluation={handleOpenComparisonEvaluation}
+              onRemoveItem={handleRemoveFromComparator}
+              onNewEvaluation={() => navigateTo('input')}
+              onOpenExportModal={() => setIsExportModalOpen(true)}
+            />
+          )}
+
+          {currentView === 'budgets' && (
+            <SavedBudgetsView
+              budgets={savedBudgets}
+              comparedIds={comparedIdsSet}
+              comparatorLimitReached={comparisons.length >= MAX_COMPARISON_ITEMS}
+              onOpenBudget={handleOpenBudget}
+              onAddToComparator={handleAddBudgetToComparator}
+              onExportBudgetPdf={handleExportBudgetPdf}
+              onUpdateNickname={handleUpdateBudgetNickname}
+              onDeleteBudget={handleDeleteBudget}
+              onImportBudgets={handleImportBudgets}
+              onNewEvaluation={() => navigateTo('input')}
+            />
+          )}
+        </main>
+
+        <footer className="border-t border-outline-variant bg-surface-bright py-5">
+          <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-2 px-4 text-xs text-surface-on-variant sm:px-6">
+            <span>AutoJusto · Avaliação transparente baseada na Tabela FIPE oficial</span>
+            <span>
+              Seus anúncios, orçamentos, checklist e comparador ficam salvos apenas no seu navegador
+            </span>
           </div>
-        )}
+        </footer>
 
-        {currentView === 'input' && (
-          <VehicleInputView
-            draft={formDraft}
-            onDraftChange={handleDraftChange}
-            onResetDraft={handleResetFormDraft}
-            isSubmitting={isEvaluating}
-            submitError={evaluationError}
-            onSubmitEvaluation={handleSubmitEvaluation}
-          />
-        )}
+        <HowItWorksModal
+          isOpen={isHowItWorksOpen}
+          onClose={() => setIsHowItWorksOpen(false)}
+        />
 
-        {currentView === 'result' && currentEvaluation && currentInputSnapshot && (
-          <EvaluationResultView
-            evaluation={currentEvaluation}
-            inputSnapshot={currentInputSnapshot}
-            isInComparator={activeInComparator}
-            comparatorLimitReached={comparisons.length >= MAX_COMPARISON_ITEMS}
-            onAddToComparator={handleAddToComparator}
-            onOpenComparator={() => navigateTo('comparator')}
-            dossierStatus={dossierStatus}
-            dossierData={dossierData}
-            dossierError={dossierError}
-            onRetryDossier={() => loadDossierForEvaluation(currentEvaluation)}
-            checklistCheckedCount={checklistCheckedCount}
-            checklistTotalCount={checklistTotalCount}
-            onOpenChecklist={() => navigateTo('checklist')}
-          />
-        )}
+        <ExportPdfModal
+          isOpen={isExportModalOpen}
+          items={comparisons}
+          onClose={() => setIsExportModalOpen(false)}
+          onExportUnified={handleExportUnifiedPdf}
+          onExportSingle={handleExportSingleFromComparator}
+        />
+      </div>
 
-        {currentView === 'checklist' && currentEvaluation && (
-          <ChecklistView
-            evaluation={currentEvaluation}
-            chronicIssues={chronicIssues}
-            onProgressChange={() =>
-              setChecklistCheckedIds(loadChecklistProgress(currentEvaluation.evaluation_id).checkedIds)
-            }
-          />
-        )}
-
-        {currentView === 'comparator' && (
-          <ComparatorView
-            items={comparisons}
-            onOpenEvaluation={handleOpenComparisonEvaluation}
-            onRemoveItem={handleRemoveFromComparator}
-            onNewEvaluation={() => navigateTo('input')}
-          />
-        )}
-      </main>
-
-      <footer className="border-t border-outline-variant bg-surface-bright py-5">
-        <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-2 px-4 text-xs text-surface-on-variant sm:px-6">
-          <span>AutoJusto · Avaliação transparente baseada na Tabela FIPE oficial</span>
-          <span>Seus anúncios, checklist e comparador ficam salvos apenas no seu navegador</span>
-        </div>
-      </footer>
-
-      <HowItWorksModal
-        isOpen={isHowItWorksOpen}
-        onClose={() => setIsHowItWorksOpen(false)}
-      />
-    </div>
+      {/* Documento editorial exclusivo para @media print / Salvar como PDF */}
+      <PrintableReport job={printJob} />
+    </>
   );
 }
 

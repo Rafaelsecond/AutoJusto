@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { EvaluationResponse, SavedComparisonItem } from '../types/api';
+import type { DossierResponse, EvaluationResponse, SavedComparisonItem } from '../types/api';
+import type { SavedBudget } from '../types/budget';
 import {
   clearChecklistProgress,
   clearComparisons,
@@ -7,11 +8,22 @@ import {
   loadChecklistProgress,
   loadComparisons,
   loadLastEvaluation,
+  loadSavedBudgets,
+  MAX_BACKUP_BYTES,
   MAX_COMPARISON_ITEMS,
+  MAX_NICKNAME_LENGTH,
+  MAX_SAVED_BUDGETS,
+  mergeImportedBudgets,
+  parseBudgetsBackup,
   removeComparison,
+  removeSavedBudget,
+  saveBudget,
   saveComparison,
   saveLastEvaluation,
+  serializeBudgetsBackup,
   toggleChecklistItem,
+  updateBudgetDossier,
+  updateBudgetNickname,
 } from '../utils/storage';
 
 function makeComparisonItem(id: string, model: string): SavedComparisonItem {
@@ -136,5 +148,128 @@ describe('storage utils', () => {
     const loaded = loadLastEvaluation();
     expect(loaded?.evaluation.evaluation_id).toBe('eval-last');
     expect(loaded?.evaluation.vehicle.model).toBe('Corolla XEi');
+  });
+
+  it('salva, atualiza apelido/dossiê, remove e impõe limite de 20 em Meus Orçamentos', () => {
+    expect(MAX_SAVED_BUDGETS).toBe(20);
+
+    for (let i = 1; i <= 20; i += 1) {
+      const base = makeComparisonItem(`budget-${i}`, `Modelo ${i}`);
+      const budget: SavedBudget = {
+        id: base.id,
+        savedAt: base.savedAt,
+        nickname: `Apelido ${i}`,
+        evaluation: base.evaluation,
+        dossier: null,
+        inputSnapshot: base.inputSnapshot,
+      };
+      const res = saveBudget(budget);
+      expect(res.saved).toBe(true);
+    }
+
+    expect(loadSavedBudgets()).toHaveLength(20);
+
+    const overflowBase = makeComparisonItem('budget-21', 'Modelo 21');
+    const overflow = saveBudget({
+      id: overflowBase.id,
+      savedAt: overflowBase.savedAt,
+      nickname: 'Excedente',
+      evaluation: overflowBase.evaluation,
+      dossier: null,
+      inputSnapshot: overflowBase.inputSnapshot,
+    });
+    expect(overflow.saved).toBe(false);
+    expect(overflow.reason).toBe('limit');
+
+    const longNickname = 'A'.repeat(90);
+    updateBudgetNickname('budget-1', longNickname);
+    const updated = loadSavedBudgets().find((b) => b.id === 'budget-1');
+    expect(updated?.nickname).toHaveLength(MAX_NICKNAME_LENGTH);
+
+    const dossier: DossierResponse = {
+      status: 'ready',
+      cached: false,
+      cached_until: null,
+      model_used: 'gemini-2.5-flash',
+      disclaimer: 'IA',
+      dossier: {
+        executive_summary: 'Resumo',
+        market_history: 'Mercado',
+        pros: ['Bom'],
+        cons: ['Simples'],
+        chronic_issues: [],
+        negotiation_tips: ['Negocie'],
+      },
+    };
+    updateBudgetDossier('budget-1', dossier);
+    expect(loadSavedBudgets().find((b) => b.id === 'budget-1')?.dossier?.status).toBe('ready');
+
+    removeSavedBudget('budget-1');
+    expect(loadSavedBudgets()).toHaveLength(19);
+  });
+
+  it('serializa, valida defensivamente e importa backup JSON filtrando URLs inseguras', () => {
+    const base = makeComparisonItem('budget-safe', 'Fazer FZ25');
+    base.evaluation.vehicle.vehicle_type = 'motorcycles';
+    base.evaluation.market_links = [
+      { portal: 'Moto.com.br', url: 'https://www.moto.com.br/comprar?q=fazer' },
+      { portal: 'Evil', url: 'javascript:alert(1)' },
+    ];
+
+    const budget: SavedBudget = {
+      id: base.id,
+      savedAt: base.savedAt,
+      nickname: 'Fazer azul loja centro',
+      evaluation: base.evaluation,
+      dossier: {
+        status: 'ready',
+        cached: false,
+        cached_until: null,
+        model_used: 'gemini-2.5-flash',
+        disclaimer: 'IA',
+        dossier: {
+          executive_summary: 'Moto confiável',
+          market_history: 'Boa liquidez',
+          pros: ['Econômica'],
+          cons: ['Banco firme'],
+          chronic_issues: [
+            {
+              component: 'Relação',
+              severity: 'media',
+              what_to_check: 'Coroa e corrente',
+              video_search_url: 'https://www.youtube.com/results?search_query=fazer+relacao',
+              image_search_url: 'https://evil.example.com/phishing',
+            },
+          ],
+          negotiation_tips: ['Olhe pneus'],
+        },
+      },
+      inputSnapshot: base.inputSnapshot,
+    };
+
+    const rawBackup = serializeBudgetsBackup([budget]);
+    const parsed = parseBudgetsBackup(rawBackup);
+
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.budgets).toHaveLength(1);
+      expect(parsed.budgets[0].evaluation.market_links).toHaveLength(1);
+      expect(parsed.budgets[0].evaluation.market_links[0].portal).toBe('Moto.com.br');
+      expect(
+        parsed.budgets[0].dossier?.dossier?.chronic_issues[0].video_search_url,
+      ).toContain('youtube.com');
+      expect(parsed.budgets[0].dossier?.dossier?.chronic_issues[0].image_search_url).toBeNull();
+
+      const merged1 = mergeImportedBudgets(parsed.budgets);
+      expect(merged1.addedCount).toBe(1);
+
+      const merged2 = mergeImportedBudgets(parsed.budgets);
+      expect(merged2.addedCount).toBe(0);
+      expect(merged2.skippedDuplicates).toBe(1);
+    }
+
+    expect(parseBudgetsBackup('nao-e-json').ok).toBe(false);
+    expect(parseBudgetsBackup('{"budgets":[]}').ok).toBe(false);
+    expect(parseBudgetsBackup('x'.repeat(MAX_BACKUP_BYTES + 10)).ok).toBe(false);
   });
 });

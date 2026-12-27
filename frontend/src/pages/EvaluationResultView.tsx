@@ -1,4 +1,16 @@
-import { Bike, Car, Check, Gauge, MapPin, Plus, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Bike,
+  Bookmark,
+  BookmarkCheck,
+  Car,
+  Check,
+  FileDown,
+  Gauge,
+  MapPin,
+  Plus,
+  ShieldAlert,
+} from 'lucide-react';
 import { AiDossierSection } from '../components/AiDossierSection';
 import { DecisionSupportTabs } from '../components/DecisionSupportTabs';
 import { FairPriceRangeCard } from '../components/FairPriceRangeCard';
@@ -11,6 +23,7 @@ import type {
   SavedComparisonItem,
 } from '../types/api';
 import { formatCurrency, formatMileage } from '../utils/format';
+import { MAX_NICKNAME_LENGTH } from '../utils/storage';
 
 interface EvaluationResultViewProps {
   evaluation: EvaluationResponse;
@@ -19,6 +32,12 @@ interface EvaluationResultViewProps {
   comparatorLimitReached: boolean;
   onAddToComparator: () => void;
   onOpenComparator: () => void;
+  isSavedBudget: boolean;
+  savedBudgetNickname: string;
+  budgetsLimitReached: boolean;
+  onSaveBudget: (nickname: string) => void;
+  onOpenBudgets: () => void;
+  onExportPdf: () => void;
   dossierStatus: 'idle' | 'loading' | 'loaded' | 'error';
   dossierData: DossierResponse | null;
   dossierError: string | null;
@@ -35,6 +54,12 @@ export function EvaluationResultView({
   comparatorLimitReached,
   onAddToComparator,
   onOpenComparator,
+  isSavedBudget,
+  savedBudgetNickname,
+  budgetsLimitReached,
+  onSaveBudget,
+  onOpenBudgets,
+  onExportPdf,
   dossierStatus,
   dossierData,
   dossierError,
@@ -43,8 +68,21 @@ export function EvaluationResultView({
   checklistTotalCount,
   onOpenChecklist,
 }: EvaluationResultViewProps) {
+  const [showNicknameBox, setShowNicknameBox] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState(savedBudgetNickname);
+
   const { vehicle, fipe, opportunity } = evaluation;
   const isMotorcycle = (vehicle.vehicle_type ?? inputSnapshot.vehicle_type ?? 'cars') === 'motorcycles';
+
+  function handleSaveButtonClick() {
+    setNicknameDraft(savedBudgetNickname);
+    setShowNicknameBox((prev) => !prev);
+  }
+
+  function handleConfirmSaveBudget() {
+    onSaveBudget(nicknameDraft);
+    setShowNicknameBox(false);
+  }
 
   return (
     <div className="panel-enter space-y-6">
@@ -99,12 +137,51 @@ export function EvaluationResultView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {isSavedBudget ? (
+              <button
+                type="button"
+                onClick={handleSaveButtonClick}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-success/40 bg-success-container px-3.5 py-2 text-xs font-semibold text-success-on-container hover:bg-success-container/80 sm:text-sm"
+              >
+                <BookmarkCheck className="h-4 w-4 text-success" aria-hidden="true" />
+                <span>Salvo em Orçamentos ✓</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSaveButtonClick}
+                disabled={budgetsLimitReached}
+                title={
+                  budgetsLimitReached
+                    ? 'Limite de 20 orçamentos atingido. Exclua um em Meus Orçamentos para salvar outro.'
+                    : 'Guardar este laudo em Meus Orçamentos'
+                }
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold sm:text-sm ${
+                  budgetsLimitReached
+                    ? 'cursor-not-allowed border-outline-variant bg-surface-low text-outline'
+                    : 'border-primary/40 bg-primary-95/70 text-primary-on-container hover:border-primary hover:bg-primary-95'
+                }`}
+              >
+                <Bookmark className="h-4 w-4" aria-hidden="true" />
+                <span>{budgetsLimitReached ? 'Orçamentos cheios (20)' : 'Salvar orçamento'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onExportPdf}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-low px-3.5 py-2 text-xs font-semibold text-on-background hover:border-primary hover:bg-primary-95/40 hover:text-primary sm:text-sm"
+            >
+              <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Exportar PDF</span>
+            </button>
+
             {isInComparator ? (
               <button
                 type="button"
                 onClick={onOpenComparator}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-success/40 bg-success-container px-4 py-2 text-sm font-semibold text-success-on-container hover:bg-success-container/80"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-success/40 bg-success-container px-3.5 py-2 text-xs font-semibold text-success-on-container hover:bg-success-container/80 sm:text-sm"
               >
                 <Check className="h-4 w-4 text-success" aria-hidden="true" />
                 <span>No comparador ✓</span>
@@ -119,7 +196,7 @@ export function EvaluationResultView({
                     ? 'O comparador aceita até 4 veículos. Remova um item para adicionar outro.'
                     : 'Salvar este veículo para comparar lado a lado'
                 }
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold sm:text-sm ${
                   comparatorLimitReached
                     ? 'cursor-not-allowed border-outline-variant bg-surface-low text-outline'
                     : 'border-primary bg-primary text-primary-on hover:bg-primary-on-container'
@@ -135,6 +212,62 @@ export function EvaluationResultView({
             )}
           </div>
         </div>
+
+        {/* Popover inline para apelido opcional ao salvar/atualizar orçamento */}
+        {showNicknameBox && (
+          <div className="mt-4 rounded-md border border-primary/30 bg-surface-low p-3.5 panel-enter">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="budget-nickname-input"
+                  className="block text-xs font-semibold text-on-background"
+                >
+                  Apelido para lembrar depois{' '}
+                  <span className="font-normal text-surface-on-variant">(opcional)</span>
+                </label>
+                <input
+                  id="budget-nickname-input"
+                  type="text"
+                  maxLength={MAX_NICKNAME_LENGTH}
+                  value={nicknameDraft}
+                  onChange={(e) => setNicknameDraft(e.target.value)}
+                  placeholder={
+                    isMotorcycle
+                      ? 'Ex.: Fazer azul loja do centro'
+                      : 'Ex.: Polo prata particular zona sul'
+                  }
+                  className="mt-1 min-h-[40px] w-full rounded border border-outline-variant bg-surface-bright px-3 py-1.5 text-sm text-on-background focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 sm:self-end">
+                <button
+                  type="button"
+                  onClick={handleConfirmSaveBudget}
+                  className="min-h-[40px] rounded bg-primary px-4 py-2 text-xs font-semibold text-primary-on hover:bg-primary-on-container"
+                >
+                  {isSavedBudget ? 'Atualizar apelido' : 'Confirmar e salvar'}
+                </button>
+                {isSavedBudget && (
+                  <button
+                    type="button"
+                    onClick={onOpenBudgets}
+                    className="min-h-[40px] rounded border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-semibold text-primary hover:bg-primary-95/40"
+                  >
+                    Ver Meus Orçamentos
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowNicknameBox(false)}
+                  className="min-h-[40px] rounded border border-outline-variant bg-surface-bright px-3 py-2 text-xs font-semibold text-surface-on-variant"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Alertas de Risco */}

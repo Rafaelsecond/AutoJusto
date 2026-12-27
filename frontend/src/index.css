@@ -48,3 +48,43 @@
     transform: translateY(0);
   }
 }
+
+/* ============================================================================
+ * Impressão / Exportação PDF Editorial (A4)
+ * ========================================================================== */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #151D21 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-before {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
