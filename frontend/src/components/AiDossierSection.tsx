@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ExternalLink,
   Handshake,
@@ -40,6 +41,12 @@ const SEVERITY_BADGE: Record<ChronicSeverity, { label: string; classes: string }
   },
 };
 
+const SEVERITY_ORDER: Record<ChronicSeverity, number> = {
+  alta: 0,
+  media: 1,
+  baixa: 2,
+};
+
 export function AiDossierSection({
   status,
   data,
@@ -47,6 +54,17 @@ export function AiDossierSection({
   onRetry,
 }: AiDossierSectionProps) {
   const [activeTab, setActiveTab] = useState<DossierTab>('summary');
+
+  const sortedChronicIssues = data?.dossier
+    ? [...data.dossier.chronic_issues].sort(
+        (a, b) => (SEVERITY_ORDER[a.severity] ?? 1) - (SEVERITY_ORDER[b.severity] ?? 1),
+      )
+    : [];
+  const highSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'alta');
+  const mediumSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'media');
+  const highlightedIssues =
+    highSeverityIssues.length > 0 ? highSeverityIssues : mediumSeverityIssues;
+  const hasHighSeverity = highSeverityIssues.length > 0;
 
   return (
     <section
@@ -178,6 +196,54 @@ export function AiDossierSection({
                   </h3>
                   <p className="mt-1.5">{data.dossier.market_history}</p>
                 </div>
+
+                {highlightedIssues.length > 0 && (
+                  <div
+                    data-testid="summary-chronic-alert"
+                    className={`rounded-md border p-4 ${
+                      hasHighSeverity
+                        ? 'border-error/30 bg-error-container/70 text-error-on-container'
+                        : 'border-warning/30 bg-warning-container/70 text-warning-on-container'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-start gap-2.5">
+                        <AlertTriangle
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${
+                            hasHighSeverity ? 'text-error' : 'text-warning'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">
+                            {hasHighSeverity
+                              ? `Atenção antes de fechar: ${highSeverityIssues.length} ${
+                                  highSeverityIssues.length === 1
+                                    ? 'ponto crônico de severidade alta'
+                                    : 'pontos crônicos de severidade alta'
+                                }`
+                              : `Vale conferir na visita: ${mediumSeverityIssues.length} ${
+                                  mediumSeverityIssues.length === 1
+                                    ? 'ponto crônico de severidade média'
+                                    : 'pontos crônicos de severidade média'
+                                }`}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed opacity-90 sm:text-sm">
+                            {highlightedIssues.map((issue) => issue.component).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('chronic')}
+                        className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-current/20 bg-surface-bright px-3.5 py-1.5 text-xs font-semibold text-on-background hover:border-primary hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-center"
+                      >
+                        <span>Ver detalhes em Pontos Crônicos</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -229,7 +295,7 @@ export function AiDossierSection({
                     checklist presencial completo.
                   </p>
                 ) : (
-                  data.dossier.chronic_issues.map((issue) => {
+                  sortedChronicIssues.map((issue) => {
                     const sev = SEVERITY_BADGE[issue.severity] ?? SEVERITY_BADGE.media;
                     const hasVideo = isSafeVisualReferenceUrl(issue.video_search_url);
                     const hasImage = isSafeVisualReferenceUrl(issue.image_search_url);

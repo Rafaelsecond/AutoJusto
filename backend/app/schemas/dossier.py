@@ -101,7 +101,7 @@ class GeminiChronicIssue(BaseModel):
 
     component: str = Field(..., min_length=2, max_length=160)
     severity: ChronicIssueSeverity
-    what_to_check: str = Field(..., min_length=5, max_length=400)
+    what_to_check: str = Field(..., min_length=5, max_length=600)
     visual_search_query: str = Field(..., min_length=6, max_length=140)
 
 
@@ -110,7 +110,7 @@ class ChronicIssue(BaseModel):
 
     component: str = Field(..., min_length=2, max_length=160)
     severity: ChronicIssueSeverity
-    what_to_check: str = Field(..., min_length=5, max_length=400)
+    what_to_check: str = Field(..., min_length=5, max_length=600)
     visual_search_query: str | None = Field(default=None, max_length=140)
     video_search_url: str | None = None
     image_search_url: str | None = None

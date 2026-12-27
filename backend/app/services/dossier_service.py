@@ -41,7 +41,7 @@ class DossierService:
         db: Session,
         fipe_service: FipeService,
         gemini_client: GeminiDossierClient,
-        prompt_version: str = "v2",
+        prompt_version: str = "v3",
         cache_ttl_days: int = 30,
     ) -> None:
         self.db = db

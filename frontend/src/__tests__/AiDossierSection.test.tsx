@@ -52,6 +52,15 @@ describe('AiDossierSection', () => {
     expect(screen.getByText('Hatch compacto eficiente e com ótima revenda.')).toBeInTheDocument();
     expect(screen.getByText('gemini-2.5-flash')).toBeInTheDocument();
 
+    // Alerta compacto de pontos crônicos críticos já visível no Resumo & Mercado
+    const summaryAlert = screen.getByTestId('summary-chronic-alert');
+    expect(summaryAlert).toHaveTextContent(/1 ponto crônico de severidade alta/i);
+    expect(summaryAlert).toHaveTextContent('Bicos injetores e bomba de alta');
+
+    // Clicar no atalho do alerta leva direto para a aba Pontos Crônicos
+    await user.click(screen.getByRole('button', { name: /Ver detalhes em Pontos Crônicos/i }));
+    expect(screen.getByText('Severidade alta')).toBeInTheDocument();
+
     await user.click(screen.getByRole('tab', { name: /Prós & Contras/i }));
     expect(screen.getByText('Consumo equilibrado')).toBeInTheDocument();
     expect(screen.getByText('Acabamento interno simples')).toBeInTheDocument();
