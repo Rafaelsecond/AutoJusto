@@ -50,7 +50,7 @@ describe('AiDossierSection', () => {
     );
 
     expect(screen.getByText('Hatch compacto eficiente e com ótima revenda.')).toBeInTheDocument();
-    expect(screen.getByText('gemini-2.5-flash')).toBeInTheDocument();
+    expect(screen.queryByText('gemini-2.5-flash')).not.toBeInTheDocument();
 
     // Alerta compacto de pontos crônicos críticos já visível no Resumo & Mercado
     const summaryAlert = screen.getByTestId('summary-chronic-alert');

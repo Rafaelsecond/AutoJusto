@@ -79,12 +79,6 @@ export function AiDossierSection({
             O que você precisa saber sobre este modelo
           </h2>
         </div>
-
-        {data?.status === 'ready' && data.model_used && (
-          <span className="font-numeric rounded bg-surface-low px-2.5 py-1 text-xs text-surface-on-variant">
-            {data.model_used}
-          </span>
-        )}
       </div>
 
       {/* Estado Loading (Velocidade 2 assíncrona) */}

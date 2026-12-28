@@ -487,9 +487,14 @@ export function App() {
           back: currentEvaluation
             ? { label: 'Voltar para o checklist', onClick: () => navigateTo('checklist') }
             : { label: 'Voltar para a entrada', onClick: () => navigateTo('input') },
-          next: { label: 'Nova avaliação', onClick: () => navigateTo('input') },
+          next: {
+            label: 'Nova avaliação',
+            compactLabel: 'Nova avaliação',
+            emphasis: true,
+            onClick: () => navigateTo('input'),
+          },
           stepIndicator: 'Etapa 4 de 4 · Comparador',
-          compactStepIndicator: 'Etapa 4 de 4 · Comparador',
+          compactStepIndicator: 'Etapa 4/4 · Comparador',
         };
       case 'budgets':
         return {

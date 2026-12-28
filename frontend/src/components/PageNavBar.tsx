@@ -6,6 +6,8 @@ export interface PageNavAction {
   compactLabel?: string;
   onClick?: () => void;
   disabled?: boolean;
+  /** Destaca permanentemente o botão com fundo suave (ex.: "Nova avaliação" na etapa final). */
+  emphasis?: boolean;
 }
 
 interface PageNavBarProps {
@@ -42,11 +44,21 @@ export function PageNavBar({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const getButtonSurfaceClasses = (disabled?: boolean, variant: 'back' | 'next' = 'back') => {
+  const getButtonSurfaceClasses = (
+    disabled?: boolean,
+    variant: 'back' | 'next' = 'back',
+    emphasis?: boolean,
+  ) => {
     if (disabled) {
       return isScrolled
         ? 'cursor-not-allowed bg-surface-bright/85 text-outline/70 ring-1 ring-outline-variant/50 shadow-sm backdrop-blur-sm'
         : 'cursor-not-allowed text-outline/50';
+    }
+
+    if (variant === 'next' && emphasis) {
+      return isScrolled
+        ? 'bg-primary-95/95 text-primary-on-container ring-1 ring-primary/30 shadow-sm backdrop-blur-sm hover:bg-primary-container/70'
+        : 'bg-primary-95 text-primary-on-container ring-1 ring-primary/15 shadow-sm hover:bg-primary-container/60';
     }
 
     if (variant === 'next') {
@@ -121,6 +133,7 @@ export function PageNavBar({
               className={`inline-flex min-h-[38px] items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition-all duration-300 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none sm:min-h-[40px] sm:gap-1.5 sm:px-3 sm:text-sm ${getButtonSurfaceClasses(
                 next.disabled,
                 'next',
+                next.emphasis,
               )}`}
             >
               <span className="sm:hidden">{next.compactLabel ?? 'Avançar'}</span>

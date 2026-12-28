@@ -54,15 +54,21 @@ export function ComparatorView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={
+            items.length > 0 && !limitReached
+              ? 'grid w-full grid-cols-2 gap-2.5 sm:gap-3 lg:w-auto lg:min-w-[400px]'
+              : 'grid w-full grid-cols-1 lg:w-auto'
+          }
+        >
           {items.length > 0 && (
             <button
               type="button"
               onClick={onOpenExportModal}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded border border-primary/40 bg-primary-95/70 px-4 py-2.5 text-sm font-semibold text-primary-on-container hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded border border-primary/40 bg-primary-95/70 px-2.5 py-2.5 text-center text-xs font-semibold leading-tight text-primary-on-container hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
             >
-              <FileDown className="h-4 w-4" aria-hidden="true" />
-              <span>Exportar Relatório (PDF)</span>
+              <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Exportar relatório</span>
             </button>
           )}
 
@@ -70,9 +76,9 @@ export function ComparatorView({
             <button
               type="button"
               onClick={onNewEvaluation}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded bg-primary px-4 py-2.5 text-sm font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded bg-primary px-2.5 py-2.5 text-center text-xs font-semibold leading-tight text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Avaliar outro veículo</span>
             </button>
           )}

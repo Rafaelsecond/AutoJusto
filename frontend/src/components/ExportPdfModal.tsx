@@ -99,7 +99,7 @@ export function ExportPdfModal({
               id="export-pdf-modal-title"
               className="mt-1 font-display text-2xl font-semibold text-on-background sm:text-3xl"
             >
-              Exportar Relatório (PDF)
+              Exportar relatório
             </h2>
             <p className="mt-1 text-xs text-surface-on-variant">
               Gera e baixa o arquivo PDF vetorial com links clicáveis direto no seu dispositivo.

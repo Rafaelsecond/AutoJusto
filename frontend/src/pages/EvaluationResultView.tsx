@@ -174,7 +174,7 @@ export function EvaluationResultView({
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-outline-variant bg-surface-low px-3.5 py-2 text-xs font-semibold text-on-background hover:border-primary hover:bg-primary-95/40 hover:text-primary sm:text-sm"
             >
               <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Exportar PDF</span>
+              <span>Exportar relatório</span>
             </button>
 
             {isInComparator ? (
