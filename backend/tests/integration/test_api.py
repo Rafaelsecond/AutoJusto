@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.db.models import AiDossierCache, AnonymousEvaluation, FipeCache
-from tests.conftest import FakeGeminiClient, build_default_fipe_transport, sample_dossier_content
+from tests.conftest import (
+    FakeGeminiClient,
+    build_default_fipe_transport,
+    sample_dossier_content,
+    sample_moto_dossier_content,
+)
 
 
 def test_health_endpoint_and_security_headers(client: TestClient) -> None:
@@ -247,6 +252,8 @@ def test_dossier_ready_and_cached_on_second_call(make_test_app: Callable[..., Fa
         assert first_body["cached"] is False
         assert first_body["cached_until"] is not None
         assert first_body["model_used"] == "gemini-3.5-flash-lite"
+        assert first_body["dossier"]["quick_specs"]["capacity_label"] == "Porta-malas"
+        assert first_body["dossier"]["insurance_profile"]["risk_level"] == "medio"
         assert len(first_body["dossier"]["chronic_issues"]) == 2
         for issue in first_body["dossier"]["chronic_issues"]:
             assert issue["visual_search_query"]
@@ -267,7 +274,7 @@ def test_dossier_ready_and_cached_on_second_call(make_test_app: Callable[..., Fa
                 select(AiDossierCache).where(AiDossierCache.fipe_code == "005509-3")
             )
             assert cached_row is not None
-            assert cached_row.prompt_version == "v3"
+            assert cached_row.prompt_version == "v4"
 
         second = client.post("/api/v1/dossier", json=payload)
         assert second.status_code == 200
@@ -440,14 +447,14 @@ def test_dossier_prevents_cache_poisoning_and_uses_official_fipe_metadata(
         assert sent.model == "Polo 1.0 200 TSI Comfortline Automático"
         assert sent.fuel == "Flex"
 
-        # Cache gravado sob combustível oficial ("flex") e prompt_version="v3"
+        # Cache gravado sob combustível oficial ("flex") e prompt_version="v4"
         with app.state.session_factory() as db:
             cached_row = db.scalar(
                 select(AiDossierCache).where(AiDossierCache.fipe_code == "005509-3")
             )
             assert cached_row is not None
             assert cached_row.fuel == "flex"
-            assert cached_row.prompt_version == "v3"
+            assert cached_row.prompt_version == "v4"
 
         # Requisição legítima subsequente reutiliza o cache oficial sem nova chamada ao Gemini
         second = client.post("/api/v1/dossier", json=legitimate_payload)
@@ -620,7 +627,7 @@ def test_rate_limit_ignores_untrusted_xff_and_honors_trusted_proxy_ips(
 def test_motorcycles_full_flow_fipe_evaluation_and_dossier(
     make_test_app: Callable[..., FastAPI],
 ) -> None:
-    fake_gemini = FakeGeminiClient(configured=True, result=sample_dossier_content())
+    fake_gemini = FakeGeminiClient(configured=True, result=sample_moto_dossier_content())
     app = make_test_app(gemini_client=fake_gemini, gemini_api_key="fake-key")
 
     with TestClient(app) as client:
@@ -681,6 +688,8 @@ def test_motorcycles_full_flow_fipe_evaluation_and_dossier(
         assert dossier_resp.status_code == 200
         dossier_body = dossier_resp.json()
         assert dossier_body["status"] == "ready"
+        assert dossier_body["dossier"]["quick_specs"]["capacity_label"] == "Tanque"
+        assert dossier_body["dossier"]["insurance_profile"]["risk_level"] == "alto"
         assert fake_gemini.received_vehicles[0].vehicle_type == "motorcycles"
         assert "moto" in dossier_body["dossier"]["chronic_issues"][1]["visual_search_query"]
 

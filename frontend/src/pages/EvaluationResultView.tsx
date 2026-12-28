@@ -292,6 +292,8 @@ export function EvaluationResultView({
         data={dossierData}
         errorMessage={dossierError}
         onRetry={onRetryDossier}
+        fipePriceBrl={fipe.price_brl}
+        vehicleType={isMotorcycle ? 'motorcycles' : 'cars'}
       />
 
       {/* Apoio à Decisão: Custos, Checklist e Links Reais */}

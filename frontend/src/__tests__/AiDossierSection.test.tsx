@@ -117,4 +117,65 @@ describe('AiDossierSection', () => {
     await user.click(screen.getByRole('button', { name: /Tentar carregar dossiê novamente/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
+
+  it('exibe ficha rápida, consumo e estimativa de seguro com InfoPopovers quando presentes no Dossiê v4', async () => {
+    const user = userEvent.setup();
+    const v4Dossier: DossierResponse = {
+      ...READY_DOSSIER,
+      dossier: {
+        ...READY_DOSSIER.dossier!,
+        quick_specs: {
+          engine: '1.0 200 TSI flex (128 cv)',
+          transmission: 'Automático de 6 marchas',
+          fuel_consumption: '11,5 km/l cidade · 14,2 km/l estrada (gasolina)',
+          capacity_label: 'Porta-malas',
+          capacity_value: '300 litros',
+        },
+        insurance_profile: {
+          risk_level: 'medio',
+          summary: 'Boa oferta de peças, mas visado em grandes capitais.',
+        },
+      },
+    };
+
+    render(
+      <AiDossierSection
+        status="loaded"
+        data={v4Dossier}
+        fipePriceBrl={75000}
+        vehicleType="cars"
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('dossier-quick-specs')).toBeInTheDocument();
+    expect(screen.getByText('1.0 200 TSI flex (128 cv)')).toBeInTheDocument();
+    expect(screen.getByText('Automático de 6 marchas')).toBeInTheDocument();
+    expect(screen.getByText('11,5 km/l cidade · 14,2 km/l estrada (gasolina)')).toBeInTheDocument();
+    expect(screen.getByText('Porta-malas')).toBeInTheDocument();
+    expect(screen.getByText('300 litros')).toBeInTheDocument();
+
+    expect(screen.getByTestId('dossier-insurance-estimate')).toBeInTheDocument();
+    expect(screen.getByText('Perfil médio')).toBeInTheDocument();
+    expect(screen.getByText(/R\$ 3\.400 a R\$ 5\.250 \/ ano/)).toBeInTheDocument();
+    expect(screen.getByText('Boa oferta de peças, mas visado em grandes capitais.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Sobre a estimativa de seguro/i }));
+    expect(screen.getByText(/pode variar até 3x/i)).toBeInTheDocument();
+  });
+
+  it('mantém retrocompatibilidade omitindo os cards v4 quando quick_specs e insurance_profile não existem', () => {
+    render(
+      <AiDossierSection
+        status="loaded"
+        data={READY_DOSSIER}
+        fipePriceBrl={75000}
+        vehicleType="cars"
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('dossier-quick-specs')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dossier-insurance-estimate')).not.toBeInTheDocument();
+  });
 });

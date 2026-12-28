@@ -7,8 +7,11 @@ import {
   type EvaluationResponse,
   type FipeHistoryPoint,
   type InspectionFlag,
+  type InsuranceProfile,
+  type InsuranceRiskLevel,
   type OpportunityAnalysis,
   type OpportunityVerdict,
+  type QuickSpecs,
   type RiskAlert,
   type SavedComparisonItem,
   type UF,
@@ -382,6 +385,41 @@ function sanitizeString(value: unknown, maxLen: number, fallback = ''): string {
   return value.trim().slice(0, maxLen);
 }
 
+function sanitizeQuickSpecs(raw: unknown): QuickSpecs | null {
+  if (!isPlainObject(raw)) return null;
+  const engine = sanitizeString(raw.engine, 120);
+  const transmission = sanitizeString(raw.transmission, 80);
+  const fuel_consumption = sanitizeString(raw.fuel_consumption, 160);
+  const capacity_label = sanitizeString(raw.capacity_label, 40);
+  const capacity_value = sanitizeString(raw.capacity_value, 80);
+
+  if (!engine || !transmission || !fuel_consumption || !capacity_label || !capacity_value) {
+    return null;
+  }
+
+  return {
+    engine,
+    transmission,
+    fuel_consumption,
+    capacity_label,
+    capacity_value,
+  };
+}
+
+function sanitizeInsuranceProfile(raw: unknown): InsuranceProfile | null {
+  if (!isPlainObject(raw)) return null;
+  if (raw.risk_level !== 'baixo' && raw.risk_level !== 'medio' && raw.risk_level !== 'alto') {
+    return null;
+  }
+  const summary = sanitizeString(raw.summary, 280);
+  if (!summary) return null;
+
+  return {
+    risk_level: raw.risk_level as InsuranceRiskLevel,
+    summary,
+  };
+}
+
 function sanitizeDossier(raw: unknown): DossierResponse | null {
   if (!isPlainObject(raw)) return null;
   const status = raw.status === 'ready' || raw.status === 'unavailable' ? raw.status : null;
@@ -459,6 +497,8 @@ function sanitizeDossier(raw: unknown): DossierResponse | null {
       cons: sanitizeStringList(content.cons),
       chronic_issues: chronicIssues,
       negotiation_tips: sanitizeStringList(content.negotiation_tips),
+      quick_specs: sanitizeQuickSpecs(content.quick_specs),
+      insurance_profile: sanitizeInsuranceProfile(content.insurance_profile),
     },
   };
 }

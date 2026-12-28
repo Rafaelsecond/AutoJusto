@@ -16,6 +16,7 @@ import {
   UF_NAMES,
   VERDICT_LABELS,
 } from '../utils/format';
+import { estimateAnnualInsuranceRange } from '../utils/insuranceEstimate';
 import { isSafeMarketUrl, isSafeVisualReferenceUrl } from '../utils/marketLinks';
 
 interface PrintableReportProps {
@@ -283,6 +284,55 @@ function VehicleReportSheet({
               </p>
             </div>
           </div>
+
+          {(readyDossier.quick_specs ||
+            (readyDossier.insurance_profile && fipe.price_brl > 0)) && (() => {
+            const printInsurance =
+              readyDossier.insurance_profile && fipe.price_brl > 0
+                ? estimateAnnualInsuranceRange(
+                    fipe.price_brl,
+                    vehicleType,
+                    readyDossier.insurance_profile.risk_level,
+                  )
+                : null;
+            return (
+              <div className="space-y-2 rounded border border-outline-variant bg-surface-low p-3 text-xs print-avoid-break">
+                <h3 className="font-semibold text-on-background">
+                  Ficha rápida, consumo e seguro (referência)
+                </h3>
+                {readyDossier.quick_specs && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <p>
+                      <strong>Motor:</strong> {readyDossier.quick_specs.engine}
+                    </p>
+                    <p>
+                      <strong>Câmbio:</strong> {readyDossier.quick_specs.transmission}
+                    </p>
+                    <p>
+                      <strong>Consumo médio:</strong> {readyDossier.quick_specs.fuel_consumption}
+                    </p>
+                    <p>
+                      <strong>{readyDossier.quick_specs.capacity_label}:</strong>{' '}
+                      {readyDossier.quick_specs.capacity_value}
+                    </p>
+                  </div>
+                )}
+                {readyDossier.insurance_profile && printInsurance && (
+                  <p className="border-t border-outline-variant/70 pt-2 text-surface-on-variant">
+                    <strong className="text-on-background">
+                      Seguro estimado ({printInsurance.riskLabel}):
+                    </strong>{' '}
+                    <span className="font-numeric font-semibold text-on-background">
+                      {formatCurrency(printInsurance.minAnnualBrl)} a{' '}
+                      {formatCurrency(printInsurance.maxAnnualBrl)} / ano
+                    </span>{' '}
+                    ({readyDossier.insurance_profile.summary} Referência que varia por idade, CEP e
+                    garagem.)
+                  </p>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-3 print-avoid-break">
             <div className="rounded border border-success/30 bg-success-container/40 p-3 text-xs">

@@ -56,7 +56,15 @@ class GeminiDossierClient:
     @staticmethod
     def build_prompt(vehicle: FipeVehicleInfo | DossierRequest) -> str:
         """Encapsula metadados oficiais do veículo como JSON dentro de <vehicle_data>."""
-        vehicle_type_label = "moto" if vehicle.vehicle_type == VehicleType.MOTORCYCLES else "carro"
+        is_moto = vehicle.vehicle_type == VehicleType.MOTORCYCLES
+        vehicle_type_label = "moto" if is_moto else "carro"
+        expected_capacity_label = "Tanque" if is_moto else "Porta-malas"
+        capacity_example = "~14 litros" if is_moto else "~300 litros"
+        consumption_example = (
+            "Média: ~30–35 km/L (gasolina)"
+            if is_moto
+            else "Cidade: ~11,5 km/L (G) / ~8,0 km/L (E) · Estrada: ~14,5 km/L (G)"
+        )
         vehicle_json = json.dumps(
             {
                 "vehicle_type": vehicle_type_label,
@@ -73,8 +81,19 @@ class GeminiDossierClient:
             "no Brasil descrito exclusivamente pelos dados factuais abaixo:\n"
             f"<vehicle_data>{vehicle_json}</vehicle_data>\n"
             "Inclua resumo executivo enxuto (2 a 3 frases), histórico no mercado brasileiro "
-            "(2 a 3 frases), 3 a 5 prós, 3 a 5 contras, 2 a 5 pontos crônicos com gravidade "
-            "(alta/media/baixa) e 2 a 4 dicas práticas de negociação.\n"
+            "(2 a 3 frases), ficha técnica rápida ('quick_specs'), perfil qualitativo de seguro "
+            "('insurance_profile'), 3 a 5 prós, 3 a 5 contras, 2 a 5 pontos crônicos com "
+            "gravidade (alta/media/baixa) e 2 a 4 dicas práticas de negociação.\n"
+            "Em 'quick_specs', use valores aproximados realistas de referência no Brasil "
+            "(prefixados com '~' quando estimados, sem inventar números precisos duvidosos): "
+            "'engine' (motorização/cilindrada e potência), 'transmission' (câmbio), "
+            f"'fuel_consumption' (ex.: '{consumption_example}'), "
+            f"'capacity_label' obrigatoriamente igual a '{expected_capacity_label}' e "
+            f"'capacity_value' (ex.: '{capacity_example}').\n"
+            "Em 'insurance_profile', defina 'risk_level' ('baixo', 'medio' ou 'alto') e "
+            "'summary' em 1 frase curta e objetiva explicando índice de visibilidade/roubo, "
+            "sinistralidade ou custo típico de peças no mercado brasileiro (sem inventar preços "
+            "em reais).\n"
             "Em 'chronic_issues', calibre o campo 'what_to_check' proporcionalmente à "
             "gravidade (claro e sem virar textão):\n"
             "- gravidade 'alta': 2 a 3 frases objetivas explicando por que costuma falhar, "
@@ -97,6 +116,8 @@ class GeminiDossierClient:
         base_dossier = DossierContent(
             executive_summary=parsed.executive_summary,
             market_history=parsed.market_history,
+            quick_specs=parsed.quick_specs,
+            insurance_profile=parsed.insurance_profile,
             pros=parsed.pros,
             cons=parsed.cons,
             chronic_issues=[

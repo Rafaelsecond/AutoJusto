@@ -13,12 +13,20 @@ from app.core.rate_limit import InMemoryRateLimiter
 from app.integrations.fipe_client import FipeClient
 from app.integrations.gemini_client import GeminiDossierClient
 from app.main import create_app
-from app.schemas.dossier import ChronicIssue, ChronicIssueSeverity, DossierContent, DossierRequest
+from app.schemas.dossier import (
+    ChronicIssue,
+    ChronicIssueSeverity,
+    DossierContent,
+    DossierRequest,
+    InsuranceProfile,
+    InsuranceRiskLevel,
+    QuickSpecs,
+)
 from app.schemas.fipe import FipeVehicleInfo
 
 
 def sample_dossier_content() -> DossierContent:
-    """Retorna um objeto DossierContent válido e realista para mocks."""
+    """Retorna um objeto DossierContent válido e realista para mocks de carros."""
     return DossierContent(
         executive_summary=(
             "Hatch compacto com boa liquidez no mercado brasileiro, motor 1.0 turbo eficiente "
@@ -27,6 +35,20 @@ def sample_dossier_content() -> DossierContent:
         market_history=(
             "Lançado na linha 2018 sobre a plataforma MQB, consolidou-se entre os seminovos "
             "mais procurados da categoria pela combinação de desempenho e consumo."
+        ),
+        quick_specs=QuickSpecs(
+            engine="1.0 Turbo Flex · 128 cv",
+            transmission="Automático de 6 marchas",
+            fuel_consumption="Cidade: ~11,5 km/L (G) / ~8,0 km/L (E) · Estrada: ~14,5 km/L (G)",
+            capacity_label="Porta-malas",
+            capacity_value="~300 litros",
+        ),
+        insurance_profile=InsuranceProfile(
+            risk_level=InsuranceRiskLevel.MEDIO,
+            summary=(
+                "Custo de seguro moderado no Brasil, com boa oferta de peças mecânicas "
+                "mas faróis e componentes eletrônicos de reposição mais caros."
+            ),
         ),
         pros=[
             "Desempenho e consumo equilibrados no motor 200 TSI",
@@ -55,6 +77,58 @@ def sample_dossier_content() -> DossierContent:
         negotiation_tips=[
             "Peça notas fiscais de revisões e troca de velas a cada 40-60 mil km.",
             "Verifique desgaste de pneus e use eventual substituição como argumento de desconto.",
+        ],
+    )
+
+
+def sample_moto_dossier_content() -> DossierContent:
+    """Retorna um objeto DossierContent válido e realista para mocks de motos."""
+    return DossierContent(
+        executive_summary=(
+            "Crossover bicilíndrica versátil para uso urbano e rodoviário, reconhecida pela "
+            "confiabilidade mecânica e excelente liquidez."
+        ),
+        market_history=(
+            "Atualizada com roda dianteira aro 19 e suspensão de curso maior, consolidou-se "
+            "como referência entre as médias cilindradas no Brasil."
+        ),
+        quick_specs=QuickSpecs(
+            engine="471 cc bicilíndrico · ~50,2 cv",
+            transmission="Manual de 6 marchas",
+            fuel_consumption="Média: ~25–28 km/L (gasolina)",
+            capacity_label="Tanque",
+            capacity_value="~17,7 litros",
+        ),
+        insurance_profile=InsuranceProfile(
+            risk_level=InsuranceRiskLevel.ALTO,
+            summary=(
+                "Modelo muito visado em grandes capitais brasileiras, com seguro mais sensível "
+                "ao CEP e carenagens originais de custo elevado."
+            ),
+        ),
+        pros=[
+            "Motor bicilíndrico suave e confiável",
+            "Ótima ergonomia para viagens",
+        ],
+        cons=[
+            "Custo elevado de carenagens e peças originais",
+            "Visada para furto em regiões metropolitanas",
+        ],
+        chronic_issues=[
+            ChronicIssue(
+                component="Retentores de bengala dianteira",
+                severity=ChronicIssueSeverity.MEDIA,
+                what_to_check="Inspecionar tubos da suspensão buscando marcas de óleo.",
+                visual_search_query="moto Honda CB 500X 2022 retentor bengala vazamento",
+            ),
+            ChronicIssue(
+                component="Kit relação e rolamentos da caixa de direção",
+                severity=ChronicIssueSeverity.BAIXA,
+                what_to_check="Verificar folga no guidão e alinhamento da corrente.",
+            ),
+        ],
+        negotiation_tips=[
+            "Conferir estado de pneus, pastilhas e kit relação para abater manutenção imediata.",
         ],
     )
 

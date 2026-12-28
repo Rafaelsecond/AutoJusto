@@ -99,6 +99,31 @@ class ChronicIssueSeverity(StrEnum):
     BAIXA = "baixa"
 
 
+class InsuranceRiskLevel(StrEnum):
+    """Nível qualitativo típico de custo/risco de seguro do modelo no Brasil."""
+
+    BAIXO = "baixo"
+    MEDIO = "medio"
+    ALTO = "alto"
+
+
+class QuickSpecs(BaseModel):
+    """Ficha técnica resumida e consumo médio aproximado do veículo."""
+
+    engine: str = Field(..., min_length=2, max_length=120)
+    transmission: str = Field(..., min_length=2, max_length=80)
+    fuel_consumption: str = Field(..., min_length=4, max_length=160)
+    capacity_label: str = Field(..., min_length=2, max_length=40)
+    capacity_value: str = Field(..., min_length=2, max_length=80)
+
+
+class InsuranceProfile(BaseModel):
+    """Perfil qualitativo de seguro, sinistralidade e custo de peças no mercado brasileiro."""
+
+    risk_level: InsuranceRiskLevel
+    summary: str = Field(..., min_length=8, max_length=280)
+
+
 class GeminiChronicIssue(BaseModel):
     """Schema estrito solicitado ao Gemini (somente dados textuais, sem URLs)."""
 
@@ -127,6 +152,8 @@ class GeminiDossierContent(BaseModel):
 
     executive_summary: str = Field(..., min_length=10, max_length=1500)
     market_history: str = Field(..., min_length=10, max_length=1500)
+    quick_specs: QuickSpecs
+    insurance_profile: InsuranceProfile
     pros: list[DossierListItem] = Field(..., min_length=1, max_length=8)
     cons: list[DossierListItem] = Field(..., min_length=1, max_length=8)
     chronic_issues: list[GeminiChronicIssue] = Field(..., min_length=1, max_length=8)
@@ -138,6 +165,8 @@ class DossierContent(BaseModel):
 
     executive_summary: str = Field(..., min_length=10, max_length=1500)
     market_history: str = Field(..., min_length=10, max_length=1500)
+    quick_specs: QuickSpecs | None = None
+    insurance_profile: InsuranceProfile | None = None
     pros: list[DossierListItem] = Field(..., min_length=1, max_length=8)
     cons: list[DossierListItem] = Field(..., min_length=1, max_length=8)
     chronic_issues: list[ChronicIssue] = Field(..., min_length=1, max_length=8)

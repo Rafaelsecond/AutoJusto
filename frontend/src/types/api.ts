@@ -59,6 +59,8 @@ export type AlertSeverity = 'critical' | 'warning' | 'info';
 
 export type ChronicSeverity = 'alta' | 'media' | 'baixa';
 
+export type InsuranceRiskLevel = 'baixo' | 'medio' | 'alto';
+
 export type AppView = 'input' | 'result' | 'checklist' | 'comparator' | 'budgets';
 
 export interface HealthResponse {
@@ -213,6 +215,19 @@ export interface ChronicIssue {
   image_search_url?: string | null;
 }
 
+export interface QuickSpecs {
+  engine: string;
+  transmission: string;
+  fuel_consumption: string;
+  capacity_label: string;
+  capacity_value: string;
+}
+
+export interface InsuranceProfile {
+  risk_level: InsuranceRiskLevel;
+  summary: string;
+}
+
 export interface DossierContent {
   executive_summary: string;
   market_history: string;
@@ -220,6 +235,8 @@ export interface DossierContent {
   cons: string[];
   chronic_issues: ChronicIssue[];
   negotiation_tips: string[];
+  quick_specs?: QuickSpecs | null;
+  insurance_profile?: InsuranceProfile | null;
 }
 
 export interface DossierResponse {

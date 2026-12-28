@@ -359,4 +359,58 @@ describe('storage utils', () => {
       expect('injectedVehicleProp' in item.evaluation.vehicle).toBe(false);
     }
   });
+
+  it('preserva e valida estritamente quick_specs e insurance_profile no backup JSON (Dossiê v4)', () => {
+    const base = makeComparisonItem('budget-v4', 'Polo 200 TSI');
+    const validBudget: SavedBudget = {
+      id: base.id,
+      savedAt: base.savedAt,
+      nickname: 'Polo v4',
+      evaluation: base.evaluation,
+      dossier: {
+        status: 'ready',
+        cached: false,
+        cached_until: null,
+        model_used: 'gemini-2.5-flash',
+        disclaimer: 'IA',
+        dossier: {
+          executive_summary: 'Resumo',
+          market_history: 'Mercado',
+          pros: ['Econômico'],
+          cons: ['Plástico'],
+          chronic_issues: [],
+          negotiation_tips: ['Olhe pneus'],
+          quick_specs: {
+            engine: '1.0 TSI',
+            transmission: 'Automático 6 marchas',
+            fuel_consumption: '12 km/l cidade',
+            capacity_label: 'Porta-malas',
+            capacity_value: '300 litros',
+          },
+          insurance_profile: {
+            risk_level: 'alto',
+            summary: 'Modelo muito procurado.'.padEnd(320, 'x'),
+          },
+        },
+      },
+      inputSnapshot: base.inputSnapshot,
+    };
+
+    const parsedValid = parseBudgetsBackup(serializeBudgetsBackup([validBudget]));
+    expect(parsedValid.ok).toBe(true);
+    if (parsedValid.ok) {
+      const dossier = parsedValid.budgets[0].dossier?.dossier;
+      expect(dossier?.quick_specs?.engine).toBe('1.0 TSI');
+      expect(dossier?.insurance_profile?.risk_level).toBe('alto');
+      expect(dossier?.insurance_profile?.summary.length).toBe(280);
+    }
+
+    // risk_level fora da allowlist deve ser descartado para null sem quebrar o orçamento
+    const invalidRiskJson = serializeBudgetsBackup([validBudget]).replace('"alto"', '"extremo"');
+    const parsedInvalidRisk = parseBudgetsBackup(invalidRiskJson);
+    expect(parsedInvalidRisk.ok).toBe(true);
+    if (parsedInvalidRisk.ok) {
+      expect(parsedInvalidRisk.budgets[0].dossier?.dossier?.insurance_profile).toBeNull();
+    }
+  });
 });

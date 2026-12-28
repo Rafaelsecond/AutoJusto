@@ -18,6 +18,7 @@ import {
   UF_NAMES,
   VERDICT_LABELS,
 } from './format';
+import { estimateAnnualInsuranceRange } from './insuranceEstimate';
 import { isSafeMarketUrl, isSafeVisualReferenceUrl } from './marketLinks';
 import { buildPrintDocumentTitle } from './printReport';
 
@@ -535,6 +536,114 @@ function renderVehicleSheet(
     doc.setTextColor(...COLORS.textMuted);
     doc.text(histLines, MARGIN_X + 3, cursor.y + 4.6 + execLines.length * 3.9 + 2);
     cursor.y += summaryH + 3.5;
+
+    // Ficha rápida, consumo e estimativa de seguro (referência) — Dossiê v4
+    const pdfQuickSpecs = readyDossier.quick_specs ?? null;
+    const pdfInsuranceProfile = readyDossier.insurance_profile ?? null;
+    const pdfInsuranceEst =
+      pdfInsuranceProfile && fipe.price_brl > 0
+        ? estimateAnnualInsuranceRange(fipe.price_brl, vehicleType, pdfInsuranceProfile.risk_level)
+        : null;
+
+    if (pdfQuickSpecs || pdfInsuranceEst) {
+      cursor.ensureSpace(22);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...COLORS.textMuted);
+      doc.text(
+        sanitizePdfText('FICHA RÁPIDA, CONSUMO E SEGURO (REFERÊNCIA)'),
+        MARGIN_X,
+        cursor.y,
+      );
+      cursor.y += 3.2;
+
+      if (pdfQuickSpecs) {
+        autoTable(doc, {
+          startY: cursor.y,
+          margin: { left: MARGIN_X, right: MARGIN_X, bottom: FOOTER_RESERVED },
+          body: [
+            [
+              'Motor',
+              sanitizePdfText(pdfQuickSpecs.engine),
+              'Câmbio',
+              sanitizePdfText(pdfQuickSpecs.transmission),
+            ],
+            [
+              'Consumo médio',
+              sanitizePdfText(pdfQuickSpecs.fuel_consumption),
+              sanitizePdfText(pdfQuickSpecs.capacity_label),
+              sanitizePdfText(pdfQuickSpecs.capacity_value),
+            ],
+          ],
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 7.8,
+            cellPadding: 2,
+            textColor: COLORS.text,
+            lineColor: COLORS.border,
+            lineWidth: 0.2,
+          },
+          columnStyles: {
+            0: { cellWidth: 27, fontStyle: 'bold', fillColor: COLORS.surfaceLow, textColor: COLORS.textMuted },
+            1: { cellWidth: 64 },
+            2: { cellWidth: 27, fontStyle: 'bold', fillColor: COLORS.surfaceLow, textColor: COLORS.textMuted },
+            3: { cellWidth: 64 },
+          },
+        });
+
+        cursor.y = (doc.lastAutoTable?.finalY ?? cursor.y + 14) + 2.8;
+      }
+
+      if (pdfInsuranceProfile && pdfInsuranceEst) {
+        const insHeadline = sanitizePdfText(
+          `Seguro anual estimado (${pdfInsuranceEst.riskLabel}): ${formatCurrency(pdfInsuranceEst.minAnnualBrl)} a ${formatCurrency(pdfInsuranceEst.maxAnnualBrl)} / ano (~${formatCurrency(pdfInsuranceEst.minMonthlyBrl)} a ${formatCurrency(pdfInsuranceEst.maxMonthlyBrl)} / mês)`,
+        );
+        const insNote = sanitizePdfText(
+          `${pdfInsuranceProfile.summary} Referência indicativa: o valor real varia conforme idade, CEP, garagem e bônus.`,
+        );
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        const insHeadlineLines = doc.splitTextToSize(insHeadline, CONTENT_WIDTH - 6) as string[];
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.6);
+        const insNoteLines = doc.splitTextToSize(insNote, CONTENT_WIDTH - 6) as string[];
+        const insBoxH = 2.6 + insHeadlineLines.length * 3.8 + insNoteLines.length * 3.6 + 2.4;
+        cursor.ensureSpace(insBoxH + 3);
+
+        const insBg =
+          pdfInsuranceEst.riskLevel === 'baixo'
+            ? COLORS.successBg
+            : pdfInsuranceEst.riskLevel === 'alto'
+              ? COLORS.errorBg
+              : COLORS.warningBg;
+        const insBorder =
+          pdfInsuranceEst.riskLevel === 'baixo'
+            ? COLORS.success
+            : pdfInsuranceEst.riskLevel === 'alto'
+              ? COLORS.error
+              : COLORS.warning;
+
+        doc.setFillColor(...insBg);
+        doc.setDrawColor(...insBorder);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(MARGIN_X, cursor.y, CONTENT_WIDTH, insBoxH, 1.5, 1.5, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(...COLORS.text);
+        doc.text(insHeadlineLines, MARGIN_X + 3, cursor.y + 4.6);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(...COLORS.textMuted);
+        doc.text(insNoteLines, MARGIN_X + 3, cursor.y + 4.6 + insHeadlineLines.length * 3.8);
+
+        cursor.y += insBoxH + 3.5;
+      } else {
+        cursor.y += 1.2;
+      }
+    }
 
     // 2 Colunas: Pontos Fortes | Pontos de Atenção
     const colGap = 4;

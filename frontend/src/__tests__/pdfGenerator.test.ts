@@ -150,6 +150,17 @@ function makeEntry(
             : []),
         ],
         negotiation_tips: ['Confira data DOT dos pneus antes de fechar.'],
+        quick_specs: {
+          engine: '249 cc monocilíndrico (21,5 cv)',
+          transmission: 'Manual de 5 marchas',
+          fuel_consumption: '30 km/l cidade · 28 km/l estrada',
+          capacity_label: 'Tanque',
+          capacity_value: '14 litros',
+        },
+        insurance_profile: {
+          risk_level: 'alto',
+          summary: 'Naked 250 muito visada para furto em capitais.',
+        },
       },
     },
   };
@@ -200,8 +211,9 @@ describe('pdfGenerator', () => {
     expect(rawPdf).not.toContain('javascript:alert(1)');
     expect(rawPdf).not.toContain('evil.example.com');
 
-    // Título exato solicitado ("3. AVALIAÇÃO AUTOJUSTO IA") e ausência de mojibake UTF-8
+    // Título exato solicitado ("3. AVALIAÇÃO AUTOJUSTO IA") e bloco v4 sem mojibake UTF-8
     expect(rawPdf).toContain('(3. AVALIAÇÃO AUTOJUSTO IA)');
+    expect(rawPdf).toContain('(FICHA RÁPIDA, CONSUMO E SEGURO \\(REFERÊNCIA\\))');
     expect(rawPdf).not.toMatch(/Ã[§£©³¡ªº]|â€/);
   });
 

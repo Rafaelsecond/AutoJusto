@@ -3,19 +3,33 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Droplets,
   ExternalLink,
+  Fuel,
+  Gauge,
   Handshake,
   Image,
   Info,
+  Package,
   PlayCircle,
   RefreshCw,
+  Settings2,
+  Shield,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
   Wrench,
 } from 'lucide-react';
+import { InfoPopover } from './InfoPopover';
 import { sortChronicIssues } from '../data/checklistItems';
-import type { ChronicSeverity, DossierResponse } from '../types/api';
+import type {
+  ChronicSeverity,
+  DossierResponse,
+  InsuranceRiskLevel,
+  VehicleType,
+} from '../types/api';
+import { formatCurrency } from '../utils/format';
+import { estimateAnnualInsuranceRange } from '../utils/insuranceEstimate';
 import { isSafeVisualReferenceUrl } from '../utils/marketLinks';
 
 interface AiDossierSectionProps {
@@ -23,9 +37,17 @@ interface AiDossierSectionProps {
   data: DossierResponse | null;
   errorMessage?: string | null;
   onRetry: () => void;
+  fipePriceBrl?: number;
+  vehicleType?: VehicleType;
 }
 
 type DossierTab = 'summary' | 'pros_cons' | 'chronic' | 'negotiation';
+
+const INSURANCE_BADGE: Record<InsuranceRiskLevel, string> = {
+  baixo: 'border-success/30 bg-success-container text-success-on-container',
+  medio: 'border-warning/30 bg-warning-container text-warning-on-container',
+  alto: 'border-error/30 bg-error-container text-error-on-container',
+};
 
 const SEVERITY_BADGE: Record<ChronicSeverity, { label: string; classes: string }> = {
   alta: {
@@ -47,10 +69,23 @@ export function AiDossierSection({
   data,
   errorMessage,
   onRetry,
+  fipePriceBrl,
+  vehicleType = 'cars',
 }: AiDossierSectionProps) {
   const [activeTab, setActiveTab] = useState<DossierTab>('summary');
 
   const sortedChronicIssues = data?.dossier ? sortChronicIssues(data.dossier.chronic_issues) : [];
+  const quickSpecs = data?.dossier?.quick_specs ?? null;
+  const insuranceProfile = data?.dossier?.insurance_profile ?? null;
+  const insuranceEstimate =
+    insuranceProfile && fipePriceBrl && fipePriceBrl > 0
+      ? estimateAnnualInsuranceRange(fipePriceBrl, vehicleType, insuranceProfile.risk_level)
+      : null;
+  const CapacityIcon =
+    vehicleType === 'motorcycles' ||
+    (quickSpecs?.capacity_label.toLowerCase().includes('tanque') ?? false)
+      ? Droplets
+      : Package;
   const highSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'alta');
   const mediumSeverityIssues = sortedChronicIssues.filter((issue) => issue.severity === 'media');
   const highlightedIssues =
@@ -181,6 +216,118 @@ export function AiDossierSection({
                   </h3>
                   <p className="mt-1.5">{data.dossier.market_history}</p>
                 </div>
+
+                {quickSpecs && (
+                  <div
+                    data-testid="dossier-quick-specs"
+                    className="rounded-md border border-outline-variant bg-surface-low p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-on-background">
+                        Ficha rápida e consumo (referência)
+                      </h3>
+                      <InfoPopover
+                        label="Sobre a ficha rápida e consumo"
+                        align="right"
+                      >
+                        <p>
+                          Valores médios de referência para este modelo. Podem variar conforme a
+                          versão exata, o estilo de condução, o combustível e o estado de manutenção.
+                        </p>
+                      </InfoPopover>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="rounded border border-outline-variant/80 bg-surface-bright p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-surface-on-variant">
+                          <Gauge className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          <span>Motor</span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-on-background">
+                          {quickSpecs.engine}
+                        </p>
+                      </div>
+
+                      <div className="rounded border border-outline-variant/80 bg-surface-bright p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-surface-on-variant">
+                          <Settings2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          <span>Câmbio</span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-on-background">
+                          {quickSpecs.transmission}
+                        </p>
+                      </div>
+
+                      <div className="rounded border border-outline-variant/80 bg-surface-bright p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-surface-on-variant">
+                          <Fuel className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          <span>Consumo médio</span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-on-background">
+                          {quickSpecs.fuel_consumption}
+                        </p>
+                      </div>
+
+                      <div className="rounded border border-outline-variant/80 bg-surface-bright p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-surface-on-variant">
+                          <CapacityIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          <span>{quickSpecs.capacity_label}</span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-on-background">
+                          {quickSpecs.capacity_value}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {insuranceProfile && insuranceEstimate && (
+                  <div
+                    data-testid="dossier-insurance-estimate"
+                    className="rounded-md border border-outline-variant bg-surface-low p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Shield className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        <h3 className="text-sm font-semibold text-on-background">
+                          Estimativa de seguro (referência)
+                        </h3>
+                      </div>
+
+                      <InfoPopover label="Sobre a estimativa de seguro" align="right">
+                        <p>
+                          O preço real do seguro muda bastante (pode variar até 3x) conforme a idade
+                          do condutor, o CEP onde o veículo pernoita, ter garagem e a classe de
+                          bônus.
+                        </p>
+                        <p>
+                          Por isso mostramos essa faixa apenas como referência, separada dos custos
+                          iniciais obrigatórios (IPVA e transferência).
+                        </p>
+                      </InfoPopover>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${INSURANCE_BADGE[insuranceEstimate.riskLevel]}`}
+                      >
+                        {insuranceEstimate.riskLabel}
+                      </span>
+                      <p className="font-numeric text-base font-semibold text-on-background sm:text-lg">
+                        {formatCurrency(insuranceEstimate.minAnnualBrl)} a{' '}
+                        {formatCurrency(insuranceEstimate.maxAnnualBrl)} / ano
+                      </p>
+                      <span className="font-numeric text-xs text-surface-on-variant">
+                        (~{formatCurrency(insuranceEstimate.minMonthlyBrl)} a{' '}
+                        {formatCurrency(insuranceEstimate.maxMonthlyBrl)} / mês)
+                      </span>
+                    </div>
+
+                    <p className="mt-1.5 text-xs leading-relaxed text-surface-on-variant sm:text-sm">
+                      {insuranceProfile.summary}
+                    </p>
+                  </div>
+                )}
 
                 {highlightedIssues.length > 0 && (
                   <div
