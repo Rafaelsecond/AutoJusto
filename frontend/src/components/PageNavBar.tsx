@@ -56,9 +56,7 @@ export function PageNavBar({
     }
 
     if (variant === 'next' && emphasis) {
-      return isScrolled
-        ? 'bg-primary-95/95 text-primary-on-container ring-1 ring-primary/30 shadow-sm backdrop-blur-sm hover:bg-primary-container/70'
-        : 'bg-primary-95 text-primary-on-container ring-1 ring-primary/15 shadow-sm hover:bg-primary-container/60';
+      return isScrolled ? 'btn-glass-soft ring-1 ring-primary/20' : 'btn-glass-soft';
     }
 
     if (variant === 'next') {

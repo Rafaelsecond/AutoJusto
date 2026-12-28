@@ -481,7 +481,7 @@ export function VehicleInputView({
               onClick={() => handleVehicleTypeChange('cars')}
               className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 draft.vehicleType === 'cars'
-                  ? 'bg-primary text-primary-on'
+                  ? 'btn-glass-primary'
                   : 'text-surface-on-variant hover:text-on-background'
               }`}
             >
@@ -495,7 +495,7 @@ export function VehicleInputView({
               onClick={() => handleVehicleTypeChange('motorcycles')}
               className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 draft.vehicleType === 'motorcycles'
-                  ? 'bg-primary text-primary-on'
+                  ? 'btn-glass-primary'
                   : 'text-surface-on-variant hover:text-on-background'
               }`}
             >
@@ -1041,7 +1041,7 @@ export function VehicleInputView({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded bg-primary px-6 py-3 text-base font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-65"
+            className="btn-glass-primary inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-6 py-3 text-base font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-65"
           >
             {isSubmitting ? (
               <>

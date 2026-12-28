@@ -65,7 +65,7 @@ export function ComparatorView({
             <button
               type="button"
               onClick={onOpenExportModal}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded border border-primary/40 bg-primary-95/70 px-2.5 py-2.5 text-center text-xs font-semibold leading-tight text-primary-on-container hover:border-primary hover:bg-primary-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
+              className="btn-glass-soft inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
             >
               <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Exportar relatório</span>
@@ -76,7 +76,7 @@ export function ComparatorView({
             <button
               type="button"
               onClick={onNewEvaluation}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded bg-primary px-2.5 py-2.5 text-center text-xs font-semibold leading-tight text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
+              className="btn-glass-primary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-2.5 py-2.5 text-center text-xs font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-4 sm:text-sm"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Avaliar outro veículo</span>
@@ -123,7 +123,7 @@ export function ComparatorView({
             <button
               type="button"
               onClick={onAddCurrentEvaluation}
-              className="inline-flex min-h-[42px] w-full shrink-0 items-center justify-center gap-1.5 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-on hover:bg-primary-on-container focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto"
+              className="btn-glass-primary inline-flex min-h-[42px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Adicionar ao comparador</span>
@@ -154,7 +154,7 @@ export function ComparatorView({
             <button
               type="button"
               onClick={onNewEvaluation}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded bg-primary px-5 py-2.5 text-sm font-semibold text-primary-on hover:bg-primary-on-container"
+              className="btn-glass-primary inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{items.length === 0 ? 'Avaliar primeiro veículo' : 'Avaliar segundo veículo'}</span>

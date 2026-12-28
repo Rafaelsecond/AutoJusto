@@ -157,10 +157,10 @@ export function EvaluationResultView({
                     ? 'Limite de 20 orçamentos atingido. Exclua um em Meus Orçamentos para salvar outro.'
                     : 'Guardar este laudo em Meus Orçamentos'
                 }
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold sm:text-sm ${
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold sm:text-sm ${
                   budgetsLimitReached
-                    ? 'cursor-not-allowed border-outline-variant bg-surface-low text-outline'
-                    : 'border-primary/40 bg-primary-95/70 text-primary-on-container hover:border-primary hover:bg-primary-95'
+                    ? 'cursor-not-allowed border border-outline-variant bg-surface-low text-outline'
+                    : 'btn-glass-soft'
                 }`}
               >
                 <Bookmark className="h-4 w-4" aria-hidden="true" />
@@ -196,10 +196,10 @@ export function EvaluationResultView({
                     ? 'O comparador aceita até 4 veículos. Remova um item para adicionar outro.'
                     : 'Salvar este veículo para comparar lado a lado'
                 }
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold sm:text-sm ${
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold sm:text-sm ${
                   comparatorLimitReached
-                    ? 'cursor-not-allowed border-outline-variant bg-surface-low text-outline'
-                    : 'border-primary bg-primary text-primary-on hover:bg-primary-on-container'
+                    ? 'cursor-not-allowed border border-outline-variant bg-surface-low text-outline'
+                    : 'btn-glass-primary'
                 }`}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />

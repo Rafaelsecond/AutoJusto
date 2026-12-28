@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { ExportPdfModal } from './components/ExportPdfModal';
 import { Header } from './components/Header';
+import { HomeMenuOverlay, type HomeMenuDestination } from './components/HomeMenuOverlay';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { PageNavBar, type PageNavAction } from './components/PageNavBar';
 import { PrintableReport } from './components/PrintableReport';
@@ -67,10 +68,14 @@ function getInitialSplashDuration(): number {
 export function App() {
   const initialStored = useMemo(() => loadLastEvaluation(), []);
 
-  const [splashTrigger, setSplashTrigger] = useState<{ id: number; durationMs: number }>(() => ({
+  const [splashTrigger] = useState<{ id: number; durationMs: number }>(() => ({
     id: 1,
     durationMs: getInitialSplashDuration(),
   }));
+  const [isHomeMenuOpen, setIsHomeMenuOpen] = useState<boolean>(
+    () => import.meta.env.MODE !== 'test',
+  );
+  const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -459,7 +464,11 @@ export function App() {
     switch (currentView) {
       case 'input':
         return {
-          back: { label: 'Voltar', disabled: true },
+          back: {
+            label: 'Voltar ao menu',
+            compactLabel: 'Menu',
+            onClick: () => setIsHomeMenuOpen(true),
+          },
           next: currentEvaluation
             ? { label: 'Avançar para o laudo', onClick: () => navigateTo('result') }
             : comparisons.length > 0
@@ -509,9 +518,20 @@ export function App() {
   })();
 
   const handleNavigateHome = useCallback(() => {
-    navigateTo('input');
-    setSplashTrigger((prev) => ({ id: prev.id + 1, durationMs: REPEAT_SPLASH_MS }));
-  }, [navigateTo]);
+    setIsHomeMenuOpen(true);
+  }, []);
+
+  const handleSelectMenuDestination = useCallback(
+    (destination: HomeMenuDestination) => {
+      setHasEnteredApp(true);
+      navigateTo(destination);
+    },
+    [navigateTo],
+  );
+
+  const handleCloseHomeMenu = useCallback(() => {
+    setIsHomeMenuOpen(false);
+  }, []);
 
   const activeInComparator = currentEvaluation
     ? isInComparison(currentEvaluation.evaluation_id, comparisons)
@@ -528,6 +548,14 @@ export function App() {
   return (
     <>
       <WelcomeSplash key={splashTrigger.id} durationMs={splashTrigger.durationMs} />
+      <HomeMenuOverlay
+        isOpen={isHomeMenuOpen}
+        savedBudgetsCount={savedBudgets.length}
+        comparisonCount={comparisons.length}
+        canDismiss={hasEnteredApp}
+        onSelectDestination={handleSelectMenuDestination}
+        onCloseComplete={handleCloseHomeMenu}
+      />
       <div className="flex min-h-screen flex-col bg-background text-on-background no-print">
         <div className="sticky top-0 z-30 no-print">
           <Header

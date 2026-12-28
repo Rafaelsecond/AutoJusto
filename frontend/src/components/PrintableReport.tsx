@@ -480,8 +480,8 @@ function VehicleReportSheet({
         )}
       </section>
 
-      {/* 6. Checklist de Vistoria Presencial */}
-      <section className="mt-4">
+      {/* 6. Checklist de Vistoria Presencial (sempre inicia em página própria) */}
+      <section className="mt-4 print-break-before">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-primary">
             {readyDossier ? '5.' : '4.'} Checklist de Vistoria Presencial ({isMoto ? 'Moto' : 'Carro'})

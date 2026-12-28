@@ -65,12 +65,12 @@ export function Header({
             onClick={onOpenBudgets}
             aria-current={isBudgetsActive ? 'page' : undefined}
             aria-label={`Meus Orçamentos (${savedBudgetsCount})`}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[44px] sm:px-3.5 sm:text-sm ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[44px] sm:px-3.5 sm:text-sm ${
               isBudgetsActive
-                ? 'border-primary bg-primary text-primary-on'
+                ? 'btn-glass-primary'
                 : savedBudgetsCount > 0
-                  ? 'border-primary/40 bg-primary-95/70 text-primary-on-container hover:border-primary'
-                  : 'border-outline-variant bg-surface-lowest text-on-background hover:bg-surface-low'
+                  ? 'btn-glass-soft'
+                  : 'border border-outline-variant bg-surface-lowest text-on-background hover:bg-surface-low'
             }`}
           >
             <Bookmark className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
@@ -91,12 +91,12 @@ export function Header({
             onClick={onOpenComparator}
             aria-current={isComparatorActive ? 'page' : undefined}
             aria-label={`Comparador (${comparisonCount} de ${MAX_COMPARISON_ITEMS})`}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[44px] sm:px-3.5 sm:text-sm ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[44px] sm:px-3.5 sm:text-sm ${
               isComparatorActive
-                ? 'border-primary bg-primary text-primary-on'
+                ? 'btn-glass-primary'
                 : comparisonCount > 0
-                  ? 'border-primary/40 bg-primary-95 text-primary-on-container hover:border-primary'
-                  : 'border-outline-variant bg-surface-lowest text-on-background hover:bg-surface-low'
+                  ? 'btn-glass-soft'
+                  : 'border border-outline-variant bg-surface-lowest text-on-background hover:bg-surface-low'
             }`}
           >
             <span>Comparador</span>

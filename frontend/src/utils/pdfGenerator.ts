@@ -873,6 +873,8 @@ function renderVehicleSheet(
   const costsSectionNumber = readyDossier ? '4.' : '3.';
   cursor.drawSectionTitle(
     `${costsSectionNumber} CUSTOS INICIAIS ESTIMADOS (${initial_costs.uf} - ${UF_NAMES[initial_costs.uf]})`,
+    undefined,
+    38,
   );
 
   const costCardH = 16;
@@ -982,12 +984,19 @@ function renderVehicleSheet(
 
   // --------------------------------------------------------------------------
   // 5. CHECKLIST DE VISTORIA PRESENCIAL (CARRO / MOTO)
+  // Sempre inicia em uma página própria para evitar título órfão no fim da página
+  // anterior e funcionar como folha dedicada de vistoria presencial.
   // --------------------------------------------------------------------------
   const checklistSectionNumber = readyDossier ? '5.' : '4.';
   const checklistCategories = getChecklistItemsForVehicle(vehicleType);
   const validIds = getValidChecklistIds(sortedChronic, vehicleType);
   const checkedSet = new Set(checkedChecklistIds.filter((id) => validIds.has(id)));
   const totalChecklist = getTotalChecklistCount(sortedChronic, vehicleType);
+
+  if (cursor.y > MARGIN_TOP + 2) {
+    doc.addPage();
+    cursor.y = MARGIN_TOP;
+  }
 
   cursor.drawSectionTitle(
     `${checklistSectionNumber} CHECKLIST DE VISTORIA PRESENCIAL (${isMoto ? 'MOTO' : 'CARRO'})`,
