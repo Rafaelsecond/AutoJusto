@@ -1,25 +1,23 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Bike,
   Calculator,
   Car,
-  CheckCircle2,
   ClipboardPaste,
   Loader2,
   Lock,
   RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
+import { AdPastePanel } from '../components/AdPastePanel';
 import { InfoPopover } from '../components/InfoPopover';
 import { SearchableSelect } from '../components/SearchableSelect';
-import { api, ApiClientError } from '../services/api';
+import { useFipeCascade } from '../hooks/useFipeCascade';
 import {
   BRAZILIAN_UFS,
   type EvaluationRequest,
-  type FipeItem,
   type InspectionFlag,
   type InspectionStatus,
   type UF,
@@ -33,8 +31,6 @@ import {
 import { parseAdTextLocally } from '../utils/adParser';
 import {
   CONDITION_OPTIONS,
-  formatCurrency,
-  formatMileage,
   INSPECTION_FLAG_OPTIONS,
   INSPECTION_STATUS_OPTIONS,
   parseBrlInput,
@@ -49,14 +45,6 @@ interface VehicleInputViewProps {
   isSubmitting: boolean;
   submitError: string | null;
   onSubmitEvaluation: (request: EvaluationRequest) => Promise<void>;
-}
-
-function normalizeLookup(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 export function VehicleInputView({
@@ -87,170 +75,22 @@ export function VehicleInputView({
     [onDraftChange],
   );
 
-  // Catálogo FIPE em cascata
-  const [brands, setBrands] = useState<FipeItem[]>([]);
-  const [models, setModels] = useState<FipeItem[]>([]);
-  const [years, setYears] = useState<FipeItem[]>([]);
-
-  const [loadingBrands, setLoadingBrands] = useState(false);
-  const [loadingModels, setLoadingModels] = useState(false);
-  const [loadingYears, setLoadingYears] = useState(false);
-
-  const [brandsError, setBrandsError] = useState<string | null>(null);
-  const [modelsError, setModelsError] = useState<string | null>(null);
-  const [yearsError, setYearsError] = useState<string | null>(null);
-
-  const [brandsReloadKey, setBrandsReloadKey] = useState(0);
-  const [modelsReloadKey, setModelsReloadKey] = useState(0);
-  const [yearsReloadKey, setYearsReloadKey] = useState(0);
-
-  const [pendingBrandHint, setPendingBrandHint] = useState<string | null>(null);
-  const [pendingModelHint, setPendingModelHint] = useState<string | null>(null);
-  const [pendingYearHint, setPendingYearHint] = useState<number | null>(null);
   const [autoSwitchedNotice, setAutoSwitchedNotice] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const fipe = useFipeCascade({
+    vehicleType: draft.vehicleType,
+    brandCode: draft.brandCode,
+    modelCode: draft.modelCode,
+    updateDraft,
+  });
+
   const isMotorcycle = draft.vehicleType === 'motorcycles';
-
-  // 1. Carrega marcas FIPE de acordo com o tipo selecionado (cars | motorcycles)
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingBrands(true);
-    setBrandsError(null);
-
-    api
-      .fetchFipeBrands(draft.vehicleType, controller.signal)
-      .then((response) => {
-        setBrands(response.items);
-        if (pendingBrandHint) {
-          const targetBrand = normalizeLookup(pendingBrandHint);
-          const matchedBrand = response.items.find((brand) => {
-            const nameNorm = normalizeLookup(brand.name);
-            return (
-              nameNorm === targetBrand ||
-              nameNorm.includes(targetBrand) ||
-              targetBrand.includes(nameNorm)
-            );
-          });
-          if (matchedBrand) {
-            updateDraft({ brandCode: matchedBrand.code, modelCode: '', yearCode: '' });
-          }
-          setPendingBrandHint(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setBrandsError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Não foi possível carregar as marcas da FIPE.',
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingBrands(false);
-      });
-
-    return () => controller.abort();
-    // pendingBrandHint é consumido intencionalmente após troca automática de tipo no Colar Anúncio
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.vehicleType, brandsReloadKey]);
-
-  // 2. Carrega modelos quando a marca está definida — SEM apagar modelCode/yearCode preservados no rascunho
-  useEffect(() => {
-    if (!draft.brandCode) {
-      setModels([]);
-      setYears([]);
-      setModelsError(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    setLoadingModels(true);
-    setModelsError(null);
-
-    api
-      .fetchFipeModels(draft.brandCode, draft.vehicleType, controller.signal)
-      .then((response) => {
-        setModels(response.items);
-        if (pendingModelHint) {
-          const hintNorm = normalizeLookup(pendingModelHint);
-          const matchedModel = response.items.find((item) =>
-            normalizeLookup(item.name).includes(hintNorm),
-          );
-          if (matchedModel) {
-            updateDraft({ modelCode: matchedModel.code, yearCode: '' });
-          }
-          setPendingModelHint(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setModelsError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Não foi possível carregar os modelos desta marca.',
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingModels(false);
-      });
-
-    return () => controller.abort();
-    // pendingModelHint é consumido intencionalmente quando o usuário usa Colar Anúncio
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.brandCode, draft.vehicleType, modelsReloadKey]);
-
-  // 3. Carrega anos quando marca e modelo estão definidos — SEM apagar yearCode preservado no rascunho
-  useEffect(() => {
-    if (!draft.brandCode || !draft.modelCode) {
-      setYears([]);
-      setYearsError(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    setLoadingYears(true);
-    setYearsError(null);
-
-    api
-      .fetchFipeYears(draft.brandCode, draft.modelCode, draft.vehicleType, controller.signal)
-      .then((response) => {
-        setYears(response.items);
-        if (pendingYearHint) {
-          const yearStr = String(pendingYearHint);
-          const matchedYear = response.items.find((item) => item.name.includes(yearStr));
-          if (matchedYear) {
-            updateDraft({ yearCode: matchedYear.code });
-          }
-          setPendingYearHint(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setYearsError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Não foi possível carregar os anos deste modelo.',
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingYears(false);
-      });
-
-    return () => controller.abort();
-    // pendingYearHint é consumido intencionalmente quando o usuário usa Colar Anúncio
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.brandCode, draft.modelCode, draft.vehicleType, yearsReloadKey]);
 
   function handleVehicleTypeChange(nextType: VehicleType) {
     if (nextType === draft.vehicleType) return;
-    setPendingBrandHint(null);
-    setPendingModelHint(null);
-    setPendingYearHint(null);
+    fipe.resetForVehicleTypeChange();
     setAutoSwitchedNotice(null);
-    setBrands([]);
-    setModels([]);
-    setYears([]);
     setValidationError(null);
     // Limpa apenas a seleção FIPE; preserva KM, UF, preço pedido, conservação e histórico
     updateDraft({
@@ -262,17 +102,12 @@ export function VehicleInputView({
   }
 
   function handleBrandChange(nextCode: string) {
-    setPendingBrandHint(null);
-    setPendingModelHint(null);
-    setPendingYearHint(null);
-    setModels([]);
-    setYears([]);
+    fipe.resetForBrandChange();
     updateDraft({ brandCode: nextCode, modelCode: '', yearCode: '' });
   }
 
   function handleModelChange(nextCode: string) {
-    setPendingYearHint(null);
-    setYears([]);
+    fipe.resetForModelChange();
     updateDraft({ modelCode: nextCode, yearCode: '' });
   }
 
@@ -281,12 +116,8 @@ export function VehicleInputView({
   }
 
   function handleResetClick() {
-    setPendingBrandHint(null);
-    setPendingModelHint(null);
-    setPendingYearHint(null);
+    fipe.resetForFormClear();
     setAutoSwitchedNotice(null);
-    setModels([]);
-    setYears([]);
     setValidationError(null);
 
     if (onResetDraft) {
@@ -333,31 +164,24 @@ export function VehicleInputView({
       patch.brandCode = '';
       patch.modelCode = '';
       patch.yearCode = '';
-      setBrands([]);
-      setModels([]);
-      setYears([]);
-      if (result.brandHint) setPendingBrandHint(result.brandHint);
-      if (result.modelHint) setPendingModelHint(result.modelHint);
-      if (result.modelYear) setPendingYearHint(result.modelYear);
+      fipe.queueAutoSwitchHints({
+        brandHint: result.brandHint,
+        modelHint: result.modelHint,
+        modelYear: result.modelYear,
+      });
       setAutoSwitchedNotice(
         result.detectedVehicleType === 'motorcycles'
           ? 'Identificamos um anúncio de moto e ajustamos o modo para Motos automaticamente.'
           : 'Identificamos um anúncio de carro e ajustamos o modo para Carros automaticamente.',
       );
-    } else if (result.brandHint && brands.length > 0) {
-      const targetBrand = normalizeLookup(result.brandHint);
-      const matchedBrand = brands.find((brand) => {
-        const nameNorm = normalizeLookup(brand.name);
-        return (
-          nameNorm === targetBrand ||
-          nameNorm.includes(targetBrand) ||
-          targetBrand.includes(nameNorm)
-        );
+    } else {
+      const matchedBrandCode = fipe.matchLoadedBrandAndQueueHints({
+        brandHint: result.brandHint,
+        modelHint: result.modelHint,
+        modelYear: result.modelYear,
       });
-      if (matchedBrand) {
-        if (result.modelHint) setPendingModelHint(result.modelHint);
-        if (result.modelYear) setPendingYearHint(result.modelYear);
-        patch.brandCode = matchedBrand.code;
+      if (matchedBrandCode) {
+        patch.brandCode = matchedBrandCode;
         patch.modelCode = '';
         patch.yearCode = '';
       }
@@ -544,160 +368,15 @@ export function VehicleInputView({
 
         {/* Bloco da aba Colar Anúncio */}
         {draft.inputMode === 'paste' && (
-          <div className="mt-4 rounded-md border border-outline-variant bg-surface-low p-4 sm:p-5 panel-enter">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="ad-text-input" className="text-sm font-semibold text-on-background">
-                Cole o texto do anúncio (OLX, Webmotors, Moto.com, WhatsApp...)
-              </label>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-container px-2.5 py-1 text-xs font-semibold text-success-on-container">
-                <Lock className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                Processado localmente no seu navegador
-              </span>
-            </div>
-
-            <textarea
-              id="ad-text-input"
-              rows={4}
-              value={draft.adText}
-              onChange={(event) => updateDraft({ adText: event.target.value })}
-              placeholder={
-                isMotorcycle
-                  ? 'Ex.: Yamaha Fazer FZ25 2022, 24.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 19.500'
-                  : 'Ex.: VW Polo 1.0 TSI Comfortline 2020/2020, 68.000 km, único dono, revisões em dia, manual e chave reserva. São Paulo - SP. R$ 71.900'
-              }
-              className="mt-2.5 w-full rounded border border-outline-variant bg-surface-bright p-3 text-sm text-on-background placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-surface-on-variant">
-                Extraímos tipo (carro/moto), preço, ano, km, estado e palavras de alerta sem enviar
-                esse texto para nenhum servidor.
-              </p>
-              <button
-                type="button"
-                onClick={handleParseAd}
-                disabled={!draft.adText.trim()}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-on hover:bg-primary-on-container disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Extrair dados do anúncio</span>
-              </button>
-            </div>
-
-            {draft.adExtraction && (
-              <div className="mt-4 space-y-3 border-t border-outline-variant pt-4">
-                {autoSwitchedNotice && (
-                  <div className="flex items-center gap-2 rounded border border-primary/30 bg-primary-95/70 px-3 py-2 text-xs font-semibold text-primary-on-container">
-                    {draft.vehicleType === 'motorcycles' ? (
-                      <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{autoSwitchedNotice}</span>
-                  </div>
-                )}
-
-                {draft.adExtraction.hasAnyExtractedData ? (
-                  <>
-                    {/^\s*https?:\/\/\S+\s*$/i.test(draft.adText) &&
-                      draft.adExtraction.askingPriceBrl === null && (
-                        <div className="flex items-start gap-2 rounded border border-warning/30 bg-warning-container/60 px-3 py-2 text-xs leading-relaxed text-warning-on-container">
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                          <span>
-                            Você colou um <strong>link (URL)</strong>: aproveitamos o que estava no
-                            endereço (como marca, modelo ou ano), mas URLs não trazem preço nem
-                            quilometragem — e não acessamos portais externos por segurança. Para
-                            preencher preço e km automaticamente, copie e cole o{' '}
-                            <strong>texto do anúncio</strong>.
-                          </span>
-                        </div>
-                      )}
-
-                    <div className="flex items-center gap-2 text-xs font-semibold text-success">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        Dados extraídos e pré-preenchidos abaixo — confira a seleção da FIPE!
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      {draft.adExtraction.detectedVehicleType && (
-                        <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Tipo:{' '}
-                          <strong>
-                            {draft.adExtraction.detectedVehicleType === 'motorcycles'
-                              ? 'Moto'
-                              : 'Carro'}
-                          </strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.brandHint && (
-                        <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Marca: <strong>{draft.adExtraction.brandHint}</strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.modelHint && (
-                        <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Modelo: <strong>{draft.adExtraction.modelHint}</strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.modelYear && (
-                        <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Ano: <strong>{draft.adExtraction.modelYear}</strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.askingPriceBrl !== null && (
-                        <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          Pedido: <strong>{formatCurrency(draft.adExtraction.askingPriceBrl)}</strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.mileageKm !== null && (
-                        <span className="font-numeric rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          KM: <strong>{formatMileage(draft.adExtraction.mileageKm)}</strong>
-                        </span>
-                      )}
-                      {draft.adExtraction.uf && (
-                        <span className="rounded-full bg-surface-bright px-2.5 py-1 border border-outline-variant">
-                          UF: <strong>{draft.adExtraction.uf}</strong>
-                        </span>
-                      )}
-                    </div>
-
-                    {draft.adExtraction.alerts.length > 0 && (
-                      <div className="space-y-2">
-                        <p className="text-xs font-semibold text-warning">
-                          Sinais de atenção encontrados no texto:
-                        </p>
-                        {draft.adExtraction.alerts.map((alert) => (
-                          <div
-                            key={alert.code}
-                            className={`flex items-start gap-2 rounded border p-3 text-xs ${
-                              alert.severity === 'critical'
-                                ? 'border-error/30 bg-error-container text-error-on-container'
-                                : 'border-warning/30 bg-warning-container text-warning-on-container'
-                            }`}
-                          >
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                            <div>
-                              <p className="font-semibold">
-                                {alert.title} (&ldquo;{alert.keyword}&rdquo;)
-                              </p>
-                              <p className="mt-0.5 opacity-90">{alert.message}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-xs text-surface-on-variant">
-                    Não identificamos preço, km ou modelo nesse texto. Você pode preencher os campos
-                    manualmente logo abaixo.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          <AdPastePanel
+            adText={draft.adText}
+            adExtraction={draft.adExtraction}
+            vehicleType={draft.vehicleType}
+            isMotorcycle={isMotorcycle}
+            autoSwitchedNotice={autoSwitchedNotice}
+            onAdTextChange={(nextText) => updateDraft({ adText: nextText })}
+            onParseAd={handleParseAd}
+          />
         )}
 
         {/* 1. Seleção do Veículo na Tabela FIPE */}
@@ -747,12 +426,12 @@ export function VehicleInputView({
                   ? 'Filtrar marca (ex.: Honda, Yamaha)...'
                   : 'Filtrar marca (ex.: Fiat, VW)...'
               }
-              items={brands}
+              items={fipe.brands}
               value={draft.brandCode}
               onChange={handleBrandChange}
-              loading={loadingBrands}
-              error={brandsError}
-              onRetry={() => setBrandsReloadKey((k) => k + 1)}
+              loading={fipe.loadingBrands}
+              error={fipe.brandsError}
+              onRetry={fipe.retryBrands}
             />
 
             <SearchableSelect
@@ -764,26 +443,26 @@ export function VehicleInputView({
                   ? 'Filtrar modelo (ex.: Fazer, CG, XRE)...'
                   : 'Filtrar modelo (ex.: Polo, Onix)...'
               }
-              items={models}
+              items={fipe.models}
               value={draft.modelCode}
               onChange={handleModelChange}
               disabled={!draft.brandCode}
-              loading={loadingModels}
-              error={modelsError}
-              onRetry={() => setModelsReloadKey((k) => k + 1)}
+              loading={fipe.loadingModels}
+              error={fipe.modelsError}
+              onRetry={fipe.retryModels}
             />
 
             <SearchableSelect
               id="fipe-year"
               label="Ano / combustível"
               placeholder={draft.modelCode ? 'Selecione o ano' : 'Escolha o modelo primeiro'}
-              items={years}
+              items={fipe.years}
               value={draft.yearCode}
               onChange={handleYearChange}
               disabled={!draft.modelCode}
-              loading={loadingYears}
-              error={yearsError}
-              onRetry={() => setYearsReloadKey((k) => k + 1)}
+              loading={fipe.loadingYears}
+              error={fipe.yearsError}
+              onRetry={fipe.retryYears}
               showFilterThreshold={12}
             />
           </div>

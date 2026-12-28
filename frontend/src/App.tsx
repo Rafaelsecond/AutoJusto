@@ -5,7 +5,6 @@ import { Header } from './components/Header';
 import { HomeMenuOverlay, type HomeMenuDestination } from './components/HomeMenuOverlay';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { PageNavBar, type PageNavAction } from './components/PageNavBar';
-import { PrintableReport } from './components/PrintableReport';
 import { WelcomeSplash } from './components/WelcomeSplash';
 import {
   getTotalChecklistCount,
@@ -20,6 +19,9 @@ import { VehicleInputView } from './pages/VehicleInputView';
 
 const GuideView = lazy(() =>
   import('./pages/GuideView').then((module) => ({ default: module.GuideView })),
+);
+const PrintableReport = lazy(() =>
+  import('./components/PrintableReport').then((module) => ({ default: module.PrintableReport })),
 );
 const SavedBudgetsView = lazy(() =>
   import('./pages/SavedBudgetsView').then((module) => ({ default: module.SavedBudgetsView })),
@@ -880,8 +882,12 @@ export function App() {
         />
       </div>
 
-      {/* Documento editorial exclusivo para @media print / Salvar como PDF */}
-      <PrintableReport job={printJob} />
+      {/* Documento editorial exclusivo para @media print / Salvar como PDF (lazy-loaded) */}
+      {printJob !== null && (
+        <Suspense fallback={null}>
+          <PrintableReport job={printJob} />
+        </Suspense>
+      )}
     </>
   );
 }
