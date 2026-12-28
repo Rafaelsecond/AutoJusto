@@ -54,6 +54,13 @@ const VALID_INSPECTION_FLAG_SET = new Set<InspectionFlag>([
   'adulteracao_km',
 ]);
 const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FIPE_CODE_REGEX = /^[A-Za-z0-9_-]{1,20}$/;
+
+function sanitizeFipeCode(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return FIPE_CODE_REGEX.test(trimmed) ? trimmed : undefined;
+}
 
 function safeGetItem(key: string): string | null {
   try {
@@ -720,6 +727,19 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
       ? sanitizeString(raw.id, 100)
       : cleanEvaluation.evaluation_id;
 
+  const rawVehicleHistory = isPlainObject(rawSnapshot.history) ? rawSnapshot.history : null;
+  const safeVehicleHistory = rawVehicleHistory
+    ? {
+        single_owner: Boolean(rawVehicleHistory.single_owner),
+        dealership_service: Boolean(rawVehicleHistory.dealership_service),
+        has_manual_spare_key: Boolean(rawVehicleHistory.has_manual_spare_key),
+      }
+    : undefined;
+
+  const safeBrandCode = sanitizeFipeCode(rawSnapshot.brand_code);
+  const safeModelCode = sanitizeFipeCode(rawSnapshot.model_code);
+  const safeYearCode = sanitizeFipeCode(rawSnapshot.year_code);
+
   return {
     id,
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt.slice(0, 40) : new Date().toISOString(),
@@ -728,6 +748,10 @@ function sanitizeBudgetEntry(raw: unknown): SavedBudget | null {
     dossier: sanitizeDossier(raw.dossier),
     inputSnapshot: {
       vehicle_type: vehicleType,
+      ...(safeBrandCode ? { brand_code: safeBrandCode } : {}),
+      ...(safeModelCode ? { model_code: safeModelCode } : {}),
+      ...(safeYearCode ? { year_code: safeYearCode } : {}),
+      ...(safeVehicleHistory ? { history: safeVehicleHistory } : {}),
       mileage_km:
         isFiniteNumber(rawSnapshot.mileage_km) && rawSnapshot.mileage_km >= 0
           ? Math.min(1_500_000, Math.round(rawSnapshot.mileage_km))

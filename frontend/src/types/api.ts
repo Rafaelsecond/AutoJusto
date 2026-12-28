@@ -61,7 +61,7 @@ export type ChronicSeverity = 'alta' | 'media' | 'baixa';
 
 export type InsuranceRiskLevel = 'baixo' | 'medio' | 'alto';
 
-export type AppView = 'input' | 'result' | 'checklist' | 'comparator' | 'budgets';
+export type AppView = 'input' | 'result' | 'checklist' | 'comparator' | 'budgets' | 'guide';
 
 export interface HealthResponse {
   status: string;
@@ -267,6 +267,10 @@ export interface SavedComparisonItem {
   savedAt: string;
   inputSnapshot: {
     vehicle_type?: VehicleType;
+    brand_code?: string;
+    model_code?: string;
+    year_code?: string;
+    history?: VehicleHistoryInput;
     mileage_km: number;
     uf: UF;
     condition: VehicleCondition;

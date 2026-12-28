@@ -16,10 +16,13 @@ import { DecisionSupportTabs } from '../components/DecisionSupportTabs';
 import { FairPriceRangeCard } from '../components/FairPriceRangeCard';
 import { OpportunityThermometer } from '../components/OpportunityThermometer';
 import { PriceWaterfall } from '../components/PriceWaterfall';
+import { ProvenanceCheckSection } from '../components/ProvenanceCheckSection';
 import { RiskAlertsBanner } from '../components/RiskAlertsBanner';
 import type {
   DossierResponse,
   EvaluationResponse,
+  InspectionFlag,
+  InspectionStatus,
   SavedComparisonItem,
 } from '../types/api';
 import { formatCurrency, formatMileage } from '../utils/format';
@@ -45,6 +48,11 @@ interface EvaluationResultViewProps {
   checklistCheckedCount: number;
   checklistTotalCount: number;
   onOpenChecklist: () => void;
+  isRecalculatingInspection?: boolean;
+  onUpdateInspection?: (
+    status: InspectionStatus,
+    flags: InspectionFlag[],
+  ) => Promise<void> | void;
 }
 
 export function EvaluationResultView({
@@ -67,6 +75,8 @@ export function EvaluationResultView({
   checklistCheckedCount,
   checklistTotalCount,
   onOpenChecklist,
+  isRecalculatingInspection = false,
+  onUpdateInspection,
 }: EvaluationResultViewProps) {
   const [showNicknameBox, setShowNicknameBox] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState(savedBudgetNickname);
@@ -303,6 +313,19 @@ export function EvaluationResultView({
         checklistTotalCount={checklistTotalCount}
         onOpenChecklist={onOpenChecklist}
       />
+
+      {/* Nível 2 (Opcional): Procedência DETRAN/SENATRAN + Interpretador Local de Laudo Cautelar */}
+      {onUpdateInspection && (
+        <ProvenanceCheckSection
+          key={evaluation.evaluation_id}
+          uf={inputSnapshot.uf}
+          vehicleType={isMotorcycle ? 'motorcycles' : 'cars'}
+          currentStatus={inputSnapshot.inspection_status}
+          currentFlags={inputSnapshot.inspection_flags}
+          isRecalculating={isRecalculatingInspection}
+          onApplyInspection={onUpdateInspection}
+        />
+      )}
 
       {/* Aviso ético fixo */}
       <footer className="rounded-md border border-outline-variant bg-surface-low p-4 text-xs leading-relaxed text-surface-on-variant">

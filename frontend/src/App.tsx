@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { ExportPdfModal } from './components/ExportPdfModal';
 import { Header } from './components/Header';
@@ -16,14 +16,22 @@ import { usePwaInstall } from './hooks/usePwaInstall';
 import { ChecklistView } from './pages/ChecklistView';
 import { ComparatorView } from './pages/ComparatorView';
 import { EvaluationResultView } from './pages/EvaluationResultView';
-import { SavedBudgetsView } from './pages/SavedBudgetsView';
 import { VehicleInputView } from './pages/VehicleInputView';
+
+const GuideView = lazy(() =>
+  import('./pages/GuideView').then((module) => ({ default: module.GuideView })),
+);
+const SavedBudgetsView = lazy(() =>
+  import('./pages/SavedBudgetsView').then((module) => ({ default: module.SavedBudgetsView })),
+);
 import { api, ApiClientError } from './services/api';
 import type {
   AppView,
   DossierResponse,
   EvaluationRequest,
   EvaluationResponse,
+  InspectionFlag,
+  InspectionStatus,
   SavedComparisonItem,
 } from './types/api';
 import type { PrintReportJob, ReportVehicleEntry, SavedBudget } from './types/budget';
@@ -43,6 +51,7 @@ import {
   removeComparison,
   removeSavedBudget,
   saveBudget,
+  saveChecklistProgress,
   saveComparison,
   saveFormDraft,
   saveLastEvaluation,
@@ -76,6 +85,7 @@ export function App() {
     () => import.meta.env.MODE !== 'test',
   );
   const [hasEnteredApp, setHasEnteredApp] = useState(false);
+  const [hasSessionEvaluation, setHasSessionEvaluation] = useState(false);
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -91,6 +101,7 @@ export function App() {
   >(initialStored?.inputSnapshot ?? null);
 
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [isRecalculatingInspection, setIsRecalculatingInspection] = useState(false);
   const [evaluationError, setEvaluationError] = useState<string | null>(null);
 
   // Velocidade 2: Dossiê IA assíncrono independente
@@ -234,6 +245,10 @@ export function App() {
       const response = await api.evaluateVehicle(request);
       const snapshot: SavedComparisonItem['inputSnapshot'] = {
         vehicle_type: request.vehicle_type,
+        brand_code: request.brand_code,
+        model_code: request.model_code,
+        year_code: request.year_code,
+        history: request.history,
         mileage_km: request.mileage_km,
         uf: request.uf,
         condition: request.condition,
@@ -244,6 +259,7 @@ export function App() {
 
       setCurrentEvaluation(response);
       setCurrentInputSnapshot(snapshot);
+      setHasSessionEvaluation(true);
       setChecklistCheckedIds(loadChecklistProgress(response.evaluation_id).checkedIds);
       saveLastEvaluation({
         evaluation: response,
@@ -358,6 +374,7 @@ export function App() {
     dossierAbortRef.current?.abort();
     setCurrentEvaluation(evaluation);
     setCurrentInputSnapshot(inputSnapshot);
+    setHasSessionEvaluation(true);
     setChecklistCheckedIds(loadChecklistProgress(evaluation.evaluation_id).checkedIds);
     setCurrentView('result');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -429,6 +446,120 @@ export function App() {
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  async function handleUpdateEvaluationInspection(
+    status: InspectionStatus,
+    flags: InspectionFlag[],
+  ) {
+    if (!currentEvaluation || !currentInputSnapshot) return;
+
+    const cleanFlags =
+      status === 'aprovado_com_apontamentos' || status === 'reprovado' ? flags : [];
+
+    // Usa EXCLUSIVAMENTE os códigos FIPE salvos no snapshot deste veículo (jamais cai para outro veículo em formDraft)
+    const activeType =
+      currentEvaluation.vehicle.vehicle_type ?? currentInputSnapshot.vehicle_type ?? 'cars';
+    const brandCode = currentInputSnapshot.brand_code?.trim() || '';
+    const modelCode = currentInputSnapshot.model_code?.trim() || '';
+    const yearCode = currentInputSnapshot.year_code?.trim() || '';
+
+    if (!brandCode || !modelCode || !yearCode) {
+      handleDraftChange({
+        ...formDraft,
+        inspectionStatus: status,
+        inspectionFlags: cleanFlags,
+      });
+      navigateTo('input');
+      triggerToast(
+        'Achados de procedência aplicados ao formulário. Confirme o veículo na FIPE para recalcular.',
+      );
+      return;
+    }
+
+    // Atualiza o rascunho somente quando o formulário atual aponta para o mesmo veículo
+    if (
+      formDraft.vehicleType === activeType &&
+      formDraft.brandCode === brandCode &&
+      formDraft.modelCode === modelCode &&
+      formDraft.yearCode === yearCode
+    ) {
+      handleDraftChange({
+        ...formDraft,
+        inspectionStatus: status,
+        inspectionFlags: cleanFlags,
+      });
+    }
+
+    setIsRecalculatingInspection(true);
+    try {
+      const historyInput = currentInputSnapshot.history ?? {
+        single_owner: false,
+        dealership_service: false,
+        has_manual_spare_key: false,
+      };
+
+      const updatedEvaluation = await api.evaluateVehicle({
+        vehicle_type: activeType,
+        brand_code: brandCode,
+        model_code: modelCode,
+        year_code: yearCode,
+        asking_price_brl: currentInputSnapshot.asking_price_brl,
+        mileage_km: currentInputSnapshot.mileage_km,
+        uf: currentInputSnapshot.uf,
+        condition: currentInputSnapshot.condition,
+        history: historyInput,
+        inspection: {
+          status,
+          flags: cleanFlags,
+        },
+      });
+
+      const updatedSnapshot: SavedComparisonItem['inputSnapshot'] = {
+        ...currentInputSnapshot,
+        vehicle_type: activeType,
+        brand_code: brandCode,
+        model_code: modelCode,
+        year_code: yearCode,
+        history: historyInput,
+        inspection_status: status,
+        inspection_flags: cleanFlags,
+      };
+
+      // Preserva progresso do Checklist Presencial ao migrar para o novo evaluation_id
+      if (checklistCheckedIds.length > 0) {
+        const migrated = saveChecklistProgress(
+          updatedEvaluation.evaluation_id,
+          checklistCheckedIds,
+        );
+        setChecklistCheckedIds(migrated.checkedIds);
+      }
+
+      // Atualiza o laudo in-place preservando o Dossiê IA já carregado (sem refazer chamada à IA)
+      setCurrentEvaluation(updatedEvaluation);
+      setCurrentInputSnapshot(updatedSnapshot);
+      saveLastEvaluation({
+        evaluation: updatedEvaluation,
+        inputSnapshot: updatedSnapshot,
+        savedAt: new Date().toISOString(),
+      });
+
+      triggerToast('Laudo e faixa justa atualizados com os dados de procedência!');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error: unknown) {
+      triggerToast(
+        error instanceof ApiClientError
+          ? error.message
+          : 'Não foi possível recalcular o laudo agora. Tente novamente em instantes.',
+      );
+    } finally {
+      setIsRecalculatingInspection(false);
+    }
+  }
+
+  function openInputWithMode(mode: 'fipe' | 'paste') {
+    handleDraftChange({ ...formDraft, inputMode: mode });
+    navigateTo('input');
+  }
 
   const activeVehicleType =
     currentEvaluation?.vehicle.vehicle_type ?? currentInputSnapshot?.vehicle_type ?? 'cars';
@@ -514,6 +645,22 @@ export function App() {
           stepIndicator: 'Meus Orçamentos salvos',
           compactStepIndicator: 'Orçamentos salvos',
         };
+      case 'guide':
+        return {
+          back: {
+            label: 'Voltar ao menu',
+            compactLabel: 'Menu',
+            onClick: () => setIsHomeMenuOpen(true),
+          },
+          next: {
+            label: 'Nova avaliação',
+            compactLabel: 'Nova avaliação',
+            emphasis: true,
+            onClick: () => navigateTo('input'),
+          },
+          stepIndicator: 'Guia prático · Como usar',
+          compactStepIndicator: 'Guia prático',
+        };
     }
   })();
 
@@ -552,6 +699,7 @@ export function App() {
         isOpen={isHomeMenuOpen}
         savedBudgetsCount={savedBudgets.length}
         comparisonCount={comparisons.length}
+        swipeDestination={hasSessionEvaluation && currentEvaluation ? 'result' : 'input'}
         canDismiss={hasEnteredApp}
         onSelectDestination={handleSelectMenuDestination}
         onCloseComplete={handleCloseHomeMenu}
@@ -619,6 +767,8 @@ export function App() {
               checklistCheckedCount={checklistCheckedCount}
               checklistTotalCount={checklistTotalCount}
               onOpenChecklist={() => navigateTo('checklist')}
+              isRecalculatingInspection={isRecalculatingInspection}
+              onUpdateInspection={handleUpdateEvaluationInspection}
             />
           )}
 
@@ -648,18 +798,44 @@ export function App() {
           )}
 
           {currentView === 'budgets' && (
-            <SavedBudgetsView
-              budgets={savedBudgets}
-              comparedIds={comparedIdsSet}
-              comparatorLimitReached={comparisons.length >= MAX_COMPARISON_ITEMS}
-              onOpenBudget={handleOpenBudget}
-              onAddToComparator={handleAddBudgetToComparator}
-              onExportBudgetPdf={handleExportBudgetPdf}
-              onUpdateNickname={handleUpdateBudgetNickname}
-              onDeleteBudget={handleDeleteBudget}
-              onImportBudgets={handleImportBudgets}
-              onNewEvaluation={() => navigateTo('input')}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-lg border border-outline-variant bg-surface-bright p-6 text-sm text-surface-on-variant">
+                  Carregando seus orçamentos...
+                </div>
+              }
+            >
+              <SavedBudgetsView
+                budgets={savedBudgets}
+                comparedIds={comparedIdsSet}
+                comparatorLimitReached={comparisons.length >= MAX_COMPARISON_ITEMS}
+                onOpenBudget={handleOpenBudget}
+                onAddToComparator={handleAddBudgetToComparator}
+                onExportBudgetPdf={handleExportBudgetPdf}
+                onUpdateNickname={handleUpdateBudgetNickname}
+                onDeleteBudget={handleDeleteBudget}
+                onImportBudgets={handleImportBudgets}
+                onNewEvaluation={() => navigateTo('input')}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'guide' && (
+            <Suspense
+              fallback={
+                <div className="mx-auto max-w-3xl rounded-lg border border-outline-variant bg-surface-bright p-6 text-sm text-surface-on-variant">
+                  Carregando guia prático...
+                </div>
+              }
+            >
+              <GuideView
+                onStartFipe={() => openInputWithMode('fipe')}
+                onStartPaste={() => openInputWithMode('paste')}
+                onStartNegotiate={() => openInputWithMode('fipe')}
+                onOpenComparator={() => navigateTo('comparator')}
+                onOpenBudgets={() => navigateTo('budgets')}
+              />
+            </Suspense>
           )}
         </main>
 

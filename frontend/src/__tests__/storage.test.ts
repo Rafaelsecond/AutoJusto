@@ -412,5 +412,17 @@ describe('storage utils', () => {
     if (parsedInvalidRisk.ok) {
       expect(parsedInvalidRisk.budgets[0].dossier?.dossier?.insurance_profile).toBeNull();
     }
+
+    // Validação de formato FIPE para brand_code/model_code/year_code no snapshot
+    validBudget.inputSnapshot.brand_code = '59';
+    validBudget.inputSnapshot.model_code = '8123';
+    validBudget.inputSnapshot.year_code = '../evil/path';
+    const parsedCodes = parseBudgetsBackup(serializeBudgetsBackup([validBudget]));
+    expect(parsedCodes.ok).toBe(true);
+    if (parsedCodes.ok) {
+      expect(parsedCodes.budgets[0].inputSnapshot.brand_code).toBe('59');
+      expect(parsedCodes.budgets[0].inputSnapshot.model_code).toBe('8123');
+      expect(parsedCodes.budgets[0].inputSnapshot.year_code).toBeUndefined();
+    }
   });
 });
