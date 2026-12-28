@@ -815,3 +815,97 @@ def test_dossier_rejects_vehicle_type_mismatch_without_calling_gemini(
         assert moto_as_car.status_code == 404
         assert moto_as_car.json()["error"]["code"] == "VEHICLE_NOT_FOUND"
         assert fake_gemini.call_count == 0
+
+
+async def test_fipe_service_get_price_indexes_official_key_for_o1_lookup(
+    make_test_app: Callable[..., FastAPI],
+    monkeypatch,
+) -> None:
+    from app.schemas.common import VehicleType
+    from app.services.fipe_service import FipeService
+
+    app = make_test_app()
+    with TestClient(app), app.state.session_factory() as db:
+        service = FipeService(db=db, fipe_client=app.state.fipe_client)
+
+        # 1. get_price grava tanto a chave de preço quanto a chave oficial indexada (O(1))
+        price_resp = await service.get_price("59", "8123", "2020-5")
+        assert price_resp.vehicle.fipe_code == "005509-3"
+
+        official_entry = db.scalar(
+            select(FipeCache).where(FipeCache.cache_key == "cars:official:005509-3:2020")
+        )
+        assert official_entry is not None
+
+        # 2. Prova que resolve_official_vehicle não faz scan em price:* nem chama API externa
+        def fail_scan(*args, **kwargs):
+            raise AssertionError("_find_vehicle_in_price_cache não deve ser chamado com índice")
+
+        async def fail_external(*args, **kwargs):
+            raise AssertionError("fetch_price_by_fipe_code não deve ser chamado com índice")
+
+        monkeypatch.setattr(service, "_find_vehicle_in_price_cache", fail_scan)
+        monkeypatch.setattr(service.fipe_client, "fetch_price_by_fipe_code", fail_external)
+
+        resolved = await service.resolve_official_vehicle(
+            "005509-3",
+            2020,
+            vehicle_type=VehicleType.CARS,
+        )
+        assert resolved.brand == "VW - VolksWagen"
+        assert resolved.model == "Polo 1.0 200 TSI Comfortline Automático"
+
+        # 3. Mesmo comportamento O(1) para motos (chave isolada motorcycles:official:...)
+        moto_price = await service.get_price(
+            "80",
+            "123",
+            "2022-1",
+            vehicle_type=VehicleType.MOTORCYCLES,
+        )
+        assert moto_price.vehicle.fipe_code == "811155-3"
+        moto_resolved = await service.resolve_official_vehicle(
+            "811155-3",
+            2022,
+            vehicle_type=VehicleType.MOTORCYCLES,
+        )
+        assert moto_resolved.brand == "HONDA"
+        assert moto_resolved.vehicle_type == VehicleType.MOTORCYCLES
+
+
+async def test_fipe_service_fallback_scan_backfills_official_key_for_legacy_cache(
+    make_test_app: Callable[..., FastAPI],
+    monkeypatch,
+) -> None:
+    from app.schemas.common import VehicleType
+    from app.services.fipe_service import FipeService
+
+    app = make_test_app()
+    with TestClient(app), app.state.session_factory() as db:
+        service = FipeService(db=db, fipe_client=app.state.fipe_client)
+        await service.get_price("59", "8123", "2020-5")
+
+        # Simula cache antigo removendo a chave indexada 'cars:official:005509-3:2020'
+        legacy_official = db.scalar(
+            select(FipeCache).where(FipeCache.cache_key == "cars:official:005509-3:2020")
+        )
+        assert legacy_official is not None
+        db.delete(legacy_official)
+        db.commit()
+
+        async def fail_external(*args, **kwargs):
+            raise AssertionError("Não deveria consultar API externa quando price:* existe")
+
+        monkeypatch.setattr(service.fipe_client, "fetch_price_by_fipe_code", fail_external)
+
+        # Fallback encontra em price:* e recria automaticamente a chave official
+        resolved = await service.resolve_official_vehicle(
+            "005509-3",
+            2020,
+            vehicle_type=VehicleType.CARS,
+        )
+        assert resolved.fipe_code == "005509-3"
+
+        backfilled = db.scalar(
+            select(FipeCache).where(FipeCache.cache_key == "cars:official:005509-3:2020")
+        )
+        assert backfilled is not None

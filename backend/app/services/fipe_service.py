@@ -46,6 +46,15 @@ class FipeService:
         self.catalog_ttl = timedelta(days=catalog_ttl_days)
         self.price_ttl = timedelta(hours=price_ttl_hours)
 
+    @staticmethod
+    def _official_cache_key(
+        vehicle_type: VehicleType,
+        fipe_code: str,
+        model_year: int,
+    ) -> str:
+        """Chave indexada O(1) para metadados oficiais FIPE isolados por tipo de veículo."""
+        return f"{vehicle_type.value}:official:{fipe_code}:{model_year}"
+
     def _get_cache_entry(self, cache_key: str) -> FipeCache | None:
         stmt = select(FipeCache).where(FipeCache.cache_key == cache_key)
         return self.db.scalar(stmt)
@@ -58,6 +67,7 @@ class FipeService:
         payload: dict[str, Any],
         ttl: timedelta,
         reference_month: str | None = None,
+        commit: bool = True,
     ) -> None:
         now = datetime.now(UTC)
         expires_at = now + ttl
@@ -81,7 +91,8 @@ class FipeService:
                     expires_at=expires_at,
                 )
             )
-        self.db.commit()
+        if commit:
+            self.db.commit()
 
     @staticmethod
     def _is_fresh(entry: FipeCache) -> bool:
@@ -264,18 +275,33 @@ class FipeService:
                 return self._price_from_cache(cached_entry, stale=True)
             raise
 
+        vehicle_payload = fetched.vehicle.model_dump()
         payload = {
-            "vehicle": fetched.vehicle.model_dump(),
+            "vehicle": vehicle_payload,
             "price_brl": fetched.price_brl,
             "history": [point.model_dump() for point in fetched.history],
             "trend_percent": fetched.trend_percent,
         }
+        # Grava em transação única tanto a cotação quanto o índice oficial O(1) usado pelo Dossiê.
         self._upsert_cache(
             cache_key=cache_key,
             source=fetched.source,
             payload=payload,
             ttl=self.price_ttl,
             reference_month=fetched.vehicle.reference_month,
+            commit=False,
+        )
+        self._upsert_cache(
+            cache_key=self._official_cache_key(
+                vehicle_type,
+                fetched.vehicle.fipe_code,
+                fetched.vehicle.model_year,
+            ),
+            source=fetched.source,
+            payload=vehicle_payload,
+            ttl=self.price_ttl,
+            reference_month=fetched.vehicle.reference_month,
+            commit=True,
         )
         return FipePriceResponse(
             source=fetched.source,
@@ -295,18 +321,25 @@ class FipeService:
         vehicle_type: VehicleType = VehicleType.CARS,
     ) -> FipeVehicleInfo:
         """Resolve metadados oficiais FIPE no servidor (anti-cache-poisoning e anti-injection)."""
-        official_cache_key = f"{vehicle_type.value}:official:{fipe_code}:{model_year}"
+        official_cache_key = self._official_cache_key(vehicle_type, fipe_code, model_year)
         official_entry = self._get_cache_entry(official_cache_key)
         if official_entry is not None and self._is_fresh(official_entry):
             return FipeVehicleInfo.model_validate(json.loads(official_entry.payload_json))
 
-        # Reaproveita cotação recente já armazenada por POST /evaluations ou GET /fipe/...
+        # Fallback compatível para caches antigos sem a chave indexada 'official' gravada.
         cached_from_price = self._find_vehicle_in_price_cache(
             fipe_code,
             model_year,
             vehicle_type=vehicle_type,
         )
         if cached_from_price is not None:
+            self._upsert_cache(
+                cache_key=official_cache_key,
+                source="cache-backfill",
+                payload=cached_from_price.model_dump(),
+                ttl=self.price_ttl,
+                reference_month=cached_from_price.reference_month,
+            )
             return cached_from_price
 
         try:
