@@ -151,27 +151,28 @@ export function App() {
     triggerToast('Pesquisa limpa! Pode escolher outro veículo.');
   }, [triggerToast]);
 
-  const loadDossierForEvaluation = useCallback((evaluation: EvaluationResponse) => {
-    dossierAbortRef.current?.abort();
-    const controller = new AbortController();
-    dossierAbortRef.current = controller;
+  const loadDossierForEvaluation = useCallback(
+    (evaluation: EvaluationResponse, fallbackVehicleType?: SavedComparisonItem['inputSnapshot']['vehicle_type']) => {
+      dossierAbortRef.current?.abort();
+      const controller = new AbortController();
+      dossierAbortRef.current = controller;
 
-    setDossierStatus('loading');
-    setDossierData(null);
-    setDossierError(null);
+      setDossierStatus('loading');
+      setDossierData(null);
+      setDossierError(null);
 
-    api
-      .fetchAiDossier(
-        {
-          vehicle_type: evaluation.vehicle.vehicle_type ?? 'cars',
-          fipe_code: evaluation.vehicle.fipe_code,
-          brand: evaluation.vehicle.brand,
-          model: evaluation.vehicle.model,
-          model_year: evaluation.vehicle.model_year,
-          fuel: evaluation.vehicle.fuel,
-        },
-        controller.signal,
-      )
+      api
+        .fetchAiDossier(
+          {
+            vehicle_type: evaluation.vehicle.vehicle_type ?? fallbackVehicleType ?? 'cars',
+            fipe_code: evaluation.vehicle.fipe_code,
+            brand: evaluation.vehicle.brand,
+            model: evaluation.vehicle.model,
+            model_year: evaluation.vehicle.model_year,
+            fuel: evaluation.vehicle.fuel,
+          },
+          controller.signal,
+        )
       .then((response) => {
         if (controller.signal.aborted) return;
         setDossierData(response);
@@ -194,9 +195,15 @@ export function App() {
 
   useEffect(() => {
     if (currentView === 'result' && currentEvaluation && dossierStatus === 'idle') {
-      loadDossierForEvaluation(currentEvaluation);
+      loadDossierForEvaluation(currentEvaluation, currentInputSnapshot?.vehicle_type);
     }
-  }, [currentView, currentEvaluation, dossierStatus, loadDossierForEvaluation]);
+  }, [
+    currentView,
+    currentEvaluation,
+    currentInputSnapshot?.vehicle_type,
+    dossierStatus,
+    loadDossierForEvaluation,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -386,7 +393,7 @@ export function App() {
       setDossierError(null);
       setDossierStatus('loaded');
     } else {
-      loadDossierForEvaluation(evaluation);
+      loadDossierForEvaluation(evaluation, inputSnapshot.vehicle_type);
     }
   }
 
@@ -765,7 +772,9 @@ export function App() {
               dossierStatus={dossierStatus}
               dossierData={dossierData}
               dossierError={dossierError}
-              onRetryDossier={() => loadDossierForEvaluation(currentEvaluation)}
+              onRetryDossier={() =>
+                loadDossierForEvaluation(currentEvaluation, currentInputSnapshot.vehicle_type)
+              }
               checklistCheckedCount={checklistCheckedCount}
               checklistTotalCount={checklistTotalCount}
               onOpenChecklist={() => navigateTo('checklist')}

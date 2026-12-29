@@ -909,3 +909,43 @@ async def test_fipe_service_fallback_scan_backfills_official_key_for_legacy_cach
             select(FipeCache).where(FipeCache.cache_key == "cars:official:005509-3:2020")
         )
         assert backfilled is not None
+
+
+def test_dossier_resolves_via_parallelum_when_brasilapi_is_down(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    """Mesmo com cache vazio e BrasilAPI em 503/500, /dossier resolve pela Parallelum v2."""
+    fake_gemini = FakeGeminiClient(result=sample_dossier_content())
+    app = make_test_app(
+        fipe_transport=build_default_fipe_transport(brasilapi_fail=True),
+        gemini_client=fake_gemini,
+    )
+
+    with TestClient(app) as client:
+        car_resp = client.post(
+            "/api/v1/dossier",
+            json={
+                "vehicle_type": "cars",
+                "fipe_code": "005509-3",
+                "brand": "VW",
+                "model": "Polo",
+                "model_year": 2020,
+                "fuel": "Flex",
+            },
+        )
+        assert car_resp.status_code == 200
+        assert car_resp.json()["status"] == "ready"
+
+        moto_resp = client.post(
+            "/api/v1/dossier",
+            json={
+                "vehicle_type": "motorcycles",
+                "fipe_code": "811155-3",
+                "brand": "HONDA",
+                "model": "CB 500X ABS",
+                "model_year": 2022,
+                "fuel": "Gasolina",
+            },
+        )
+        assert moto_resp.status_code == 200
+        assert moto_resp.json()["status"] == "ready"

@@ -277,6 +277,63 @@ def build_default_fipe_transport(
                         "price": "R$ 39.500,00",
                     },
                 )
+            if request.url.path.endswith("/cars/005509-3/years"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"code": "2020-5", "name": "2020 Flex"},
+                        {"code": "32000-5", "name": "32000 Flex"},
+                    ],
+                )
+            if request.url.path.endswith("/cars/005509-3/years/2020-5"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "vehicleType": 1,
+                        "codeFipe": "005509-3",
+                        "brand": "VW - VolksWagen",
+                        "model": "Polo 1.0 200 TSI Comfortline Automático",
+                        "modelYear": 2020,
+                        "fuel": "Flex",
+                        "referenceMonth": "maio de 2026",
+                        "price": "R$ 76.450,00",
+                    },
+                )
+            if request.url.path.endswith("/cars/005509-3/years/32000-5"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "vehicleType": 1,
+                        "codeFipe": "005509-3",
+                        "brand": "VW - VolksWagen",
+                        "model": "Polo 1.0 200 TSI Comfortline Automático",
+                        "modelYear": 32000,
+                        "fuel": "Flex",
+                        "referenceMonth": "maio de 2026",
+                        "price": "R$ 98.900,00",
+                    },
+                )
+            if request.url.path.endswith("/motorcycles/811155-3/years"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"code": "2022-1", "name": "2022 Gasolina"},
+                    ],
+                )
+            if request.url.path.endswith("/motorcycles/811155-3/years/2022-1"):
+                return httpx.Response(
+                    200,
+                    json={
+                        "vehicleType": 2,
+                        "codeFipe": "811155-3",
+                        "brand": "HONDA",
+                        "model": "CB 500X ABS",
+                        "modelYear": 2022,
+                        "fuel": "Gasolina",
+                        "referenceMonth": "maio de 2026",
+                        "price": "R$ 39.500,00",
+                    },
+                )
             if request.url.path.endswith("/motorcycles/811155-3/years/2022-1/history"):
                 return httpx.Response(
                     200,

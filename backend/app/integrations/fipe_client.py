@@ -326,6 +326,7 @@ class FipeClient:
                 known_fipe_code,
                 target_year=_extract_year_from_code(safe_year),
                 vehicle_type=vehicle_type,
+                skip_parallelum=True,
             )
 
         raise FipeUnavailableError()
@@ -336,9 +337,120 @@ class FipeClient:
         *,
         target_year: int | None = None,
         vehicle_type: VehicleType = VehicleType.CARS,
+        skip_parallelum: bool = False,
     ) -> FipePriceFetchResult:
-        """Consulta oficial BrasilAPI pelo código FIPE (com normalização de 0 km 32000)."""
+        """Consulta por código FIPE: Parallelum v2 como primária e BrasilAPI como plano B."""
         safe_fipe_code = _validate_fipe_code(fipe_code)
+
+        if not skip_parallelum:
+            try:
+                return await self._fetch_parallelum_price_by_fipe_code(
+                    safe_fipe_code,
+                    target_year=target_year,
+                    vehicle_type=vehicle_type,
+                )
+            except VehicleNotFoundError:
+                raise
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+                logger.warning(
+                    "Parallelum price_by_fipe_code(%s/%s) falhou (%s); tentando BrasilAPI.",
+                    vehicle_type.value,
+                    safe_fipe_code,
+                    type(exc).__name__,
+                )
+
+        return await self._fetch_brasilapi_price_by_fipe_code(
+            safe_fipe_code,
+            target_year=target_year,
+            vehicle_type=vehicle_type,
+        )
+
+    async def _fetch_parallelum_price_by_fipe_code(
+        self,
+        safe_fipe_code: str,
+        *,
+        target_year: int | None,
+        vehicle_type: VehicleType,
+    ) -> FipePriceFetchResult:
+        """Consulta direta na Parallelum v2 via /{vehicle_type}/{fipe_code}/years/{year_code}."""
+        years_url = f"{self.parallelum_base_url}/{vehicle_type.value}/{safe_fipe_code}/years"
+        years_payload = await self._request_json(years_url, use_parallelum_headers=True)
+        if not isinstance(years_payload, list) or not years_payload:
+            raise VehicleNotFoundError()
+
+        selected_year_code: str | None = None
+        if target_year is not None:
+            normalized_target = normalize_fipe_model_year(target_year)
+            for entry in years_payload:
+                if not isinstance(entry, dict) or not entry.get("code"):
+                    continue
+                code_str = str(entry["code"]).strip()
+                extracted = _extract_year_from_code(code_str)
+                if (
+                    extracted is not None
+                    and normalize_fipe_model_year(extracted) == normalized_target
+                ):
+                    selected_year_code = code_str
+                    break
+            if selected_year_code is None:
+                raise VehicleNotFoundError()
+        else:
+            first_valid = next(
+                (
+                    str(e["code"]).strip()
+                    for e in years_payload
+                    if isinstance(e, dict) and e.get("code")
+                ),
+                None,
+            )
+            if first_valid is None:
+                raise VehicleNotFoundError()
+            selected_year_code = first_valid
+
+        safe_year_code = _validate_catalog_code(selected_year_code, "year_code")
+        price_url = (
+            f"{self.parallelum_base_url}/{vehicle_type.value}"
+            f"/{safe_fipe_code}/years/{safe_year_code}"
+        )
+        payload = await self._request_json(price_url, use_parallelum_headers=True)
+        if not isinstance(payload, dict):
+            raise ValueError("Resposta inválida da Parallelum v2 para preço por código FIPE.")
+
+        raw_vehicle_type = payload.get("vehicleType")
+        if raw_vehicle_type is not None and (
+            int(raw_vehicle_type) != _BRASILAPI_TIPO_VEICULO[vehicle_type]
+        ):
+            raise VehicleNotFoundError()
+
+        price_brl = parse_brl_price(payload["price"])
+        reference_month = str(payload.get("referenceMonth", "")).strip() or "atual"
+        model_year = normalize_fipe_model_year(int(payload["modelYear"]))
+        vehicle = FipeVehicleInfo(
+            fipe_code=str(payload.get("codeFipe", safe_fipe_code)).strip(),
+            brand=str(payload["brand"]).strip(),
+            model=str(payload["model"]).strip(),
+            model_year=model_year,
+            fuel=str(payload.get("fuel", "Flex")).strip(),
+            reference_month=reference_month,
+            vehicle_type=vehicle_type,
+        )
+        history = [FipeHistoryPoint(month=reference_month, price_brl=price_brl)]
+        return FipePriceFetchResult(
+            source="parallelum",
+            vehicle=vehicle,
+            price_brl=price_brl,
+            history=history,
+            trend_percent=None,
+        )
+
+    async def _fetch_brasilapi_price_by_fipe_code(
+        self,
+        safe_fipe_code: str,
+        *,
+        target_year: int | None,
+        vehicle_type: VehicleType,
+    ) -> FipePriceFetchResult:
+        """Fallback oficial BrasilAPI pelo código FIPE (com normalização de 0 km 32000)."""
         fallback_url = f"{self.brasilapi_base_url}/preco/v1/{safe_fipe_code}"
         try:
             payload = await self._request_json(fallback_url)
