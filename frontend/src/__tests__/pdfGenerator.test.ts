@@ -308,4 +308,34 @@ describe('pdfGenerator', () => {
     // Confirma que o item crônico marcado via sortChronicIssues foi contabilizado (1 de 21 conferidos)
     expect(rawPdf).toContain('(1 de 21 conferidos)');
   });
+
+  it('inclui o gráfico vetorial amplo de evolução FIPE (últimos 6 meses) no PDF quando há série histórica', () => {
+    const entry = makeEntry('car-fipe-chart', {
+      vehicleType: 'cars',
+      brand: 'Fiat',
+      model: 'ARGO HGT 1.8 16V Flex Aut.',
+      modelYear: 2020,
+    });
+    entry.evaluation.fipe.history = [
+      { month: 'dezembro de 2026', price_brl: 69138 },
+      { month: 'novembro de 2026', price_brl: 71370 },
+      { month: 'outubro de 2026', price_brl: 70137 },
+      { month: 'setembro de 2026', price_brl: 69995 },
+      { month: 'agosto de 2026', price_brl: 70388 },
+      { month: 'julho de 2026', price_brl: 70733 },
+    ];
+    entry.evaluation.fipe.trend_percent = -2.3;
+
+    const doc = buildPdfDocument({
+      mode: 'single',
+      issuedAt: '2026-12-29T18:30:00Z',
+      item: entry,
+    });
+    const rawPdf = pdfBufferToLatin1(doc.output('arraybuffer'));
+
+    expect(rawPdf).toContain('Tabela FIPE');
+    expect(rawPdf).toContain('Jul/26');
+    expect(rawPdf).toContain('Dez/26');
+    expect(rawPdf).toContain('Queda: -2,3%');
+  });
 });

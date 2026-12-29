@@ -90,7 +90,7 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
       </div>
 
       {/* Referência FIPE + Tendência histórica (4 cartões ou gráfico expandido) */}
-      <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-4">
+      <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-3 sm:p-4">
         <div>
           <p className="text-xs font-medium text-surface-on-variant">
             Tabela FIPE oficial ({evaluation.vehicle.reference_month})
@@ -103,6 +103,8 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
         <FipeHistoryChart
           history={fipe.history}
           trendPercent={trend}
+          vehicleTitle={`${evaluation.vehicle.brand} ${evaluation.vehicle.model} ${evaluation.vehicle.model_year}`}
+          referenceMonth={evaluation.vehicle.reference_month}
           dismissBoundaryRef={cardRef}
         />
       </div>

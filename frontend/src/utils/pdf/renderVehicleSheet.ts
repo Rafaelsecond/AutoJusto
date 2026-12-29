@@ -22,6 +22,7 @@ import {
 } from './primitives';
 import { renderChecklistSection } from './renderChecklistSection';
 import { renderDossierSection } from './renderDossierSection';
+import { renderFipeHistoryChartPdf } from './renderFipeChart';
 
 /**
  * Renderiza a ficha editorial completa de um veículo (seções 1 a 5 + rodapé ético).
@@ -227,7 +228,12 @@ export function renderVehicleSheet(
     doc.text(askingLine, MARGIN_X + 3, cursor.y + 4.8 + verdictWrapped.length * 3.9 + 1.2);
   }
 
-  cursor.y += verdictBoxH + 6;
+  cursor.y += verdictBoxH + 4.5;
+
+  // Gráfico vetorial amplo de evolução da Tabela FIPE (quando houver 2+ meses)
+  renderFipeHistoryChartPdf(cursor, fipe.history, fipe.trend_percent);
+
+  cursor.y += 1.5;
 
   // --------------------------------------------------------------------------
   // 2. COMPOSIÇÃO DO VALOR JUSTO (CONTA ABERTA) + ALERTAS

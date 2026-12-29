@@ -85,6 +85,38 @@ describe('FipeHistoryChart', () => {
     expect(expandedSlot).toHaveAttribute('data-state', 'closed');
   });
 
+  it('abre modo tela cheia com título do veículo e fecha ao clicar em fechar ou pressionar Escape', () => {
+    render(
+      <FipeHistoryChart
+        history={INVERTED_HISTORY}
+        trendPercent={-1.0}
+        vehicleTitle="Fiat ARGO HGT 1.8 16V Flex Aut. 2020"
+        referenceMonth="dezembro de 2026"
+      />,
+    );
+
+    const collapsedSlot = screen.getByTestId('fipe-history-collapsed');
+    const expandedSlot = screen.getByTestId('fipe-history-expanded');
+
+    fireEvent.click(
+      within(collapsedSlot).getByRole('button', { name: /Expandir gráfico de oscilação FIPE/i }),
+    );
+    fireEvent.click(
+      within(expandedSlot).getByRole('button', { name: /Abrir gráfico FIPE em tela cheia/i }),
+    );
+
+    const fullscreen = screen.getByTestId('fipe-history-fullscreen');
+    expect(fullscreen).toBeInTheDocument();
+    expect(
+      within(fullscreen).getByText('Fiat ARGO HGT 1.8 16V Flex Aut. 2020'),
+    ).toBeInTheDocument();
+
+    // Escape fecha apenas a tela cheia, preservando o gráfico inline aberto
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('fipe-history-fullscreen')).not.toBeInTheDocument();
+    expect(expandedSlot).toHaveAttribute('data-state', 'open');
+  });
+
   it('não renderiza quando há menos de 2 meses de histórico', () => {
     const { container } = render(
       <FipeHistoryChart
