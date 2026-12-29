@@ -36,6 +36,38 @@
   .panel-enter {
     animation: panelFadeIn 200ms cubic-bezier(0.2, 0, 0, 1) both;
   }
+
+  .fipe-chart-slot {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+    transform-origin: top right;
+    pointer-events: none;
+    transition:
+      grid-template-rows 380ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 340ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .fipe-chart-slot--collapsed {
+    transform-origin: center top;
+    transform: scale(0.97) translateY(4px);
+  }
+
+  .fipe-chart-slot--active {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fipe-chart-slot {
+    transition: opacity 160ms ease-out;
+    transform: none;
+  }
 }
 
 @layer components {

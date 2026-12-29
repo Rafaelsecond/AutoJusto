@@ -1,12 +1,15 @@
-import { ArrowDownRight, ArrowUpRight, Minus, Handshake, Clock } from 'lucide-react';
+import { useRef } from 'react';
+import { Handshake, Clock } from 'lucide-react';
+import { FipeHistoryChart } from './FipeHistoryChart';
 import type { EvaluationResponse } from '../types/api';
-import { formatCurrency, formatPercent } from '../utils/format';
+import { formatCurrency } from '../utils/format';
 
 interface FairPriceRangeCardProps {
   evaluation: EvaluationResponse;
 }
 
 export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
   const { fair_price, fipe, opportunity } = evaluation;
   const isMotorcycle = (evaluation.vehicle.vehicle_type ?? 'cars') === 'motorcycles';
   const vehicleNoun = isMotorcycle ? 'esta moto' : 'este carro';
@@ -28,13 +31,9 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
     return `Há espaço para negociar: tente levar a conversa para a casa de ${formatCurrency(fair_price.ideal_brl)} mostrando os ajustes de quilometragem e histórico.`;
   })();
 
-  const historyPrices = fipe.history.map((point) => point.price_brl);
-  const minHist = historyPrices.length > 0 ? Math.min(...historyPrices) : 0;
-  const maxHist = historyPrices.length > 0 ? Math.max(...historyPrices) : 0;
-  const histSpread = Math.max(1, maxHist - minHist);
-
   return (
     <section
+      ref={cardRef}
       aria-label="Faixa justa estimada"
       className="rounded-lg border border-outline-variant bg-surface-bright p-5 sm:p-6"
     >
@@ -63,17 +62,17 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
 
       {/* 3 blocos: Mínimo / Ideal / Teto */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-        <div className="min-w-0 rounded-md border border-outline-variant bg-surface-low p-4">
+        <div className="min-w-0 rounded-md border border-outline-variant bg-surface-low p-4 xl:px-3 xl:py-3.5">
           <p className="text-xs font-medium text-surface-on-variant">Mínimo justo</p>
-          <p className="font-numeric mt-1 whitespace-nowrap text-lg font-semibold text-on-background xl:text-xl">
+          <p className="font-numeric mt-1 whitespace-nowrap text-lg font-semibold tracking-tight text-on-background xl:text-[17px]">
             {formatCurrency(fair_price.min_brl)}
           </p>
           <p className="mt-1 text-xs text-surface-on-variant">Alvo bom para contraproposta</p>
         </div>
 
-        <div className="min-w-0 rounded-md border-2 border-primary bg-primary-95/60 p-4">
+        <div className="min-w-0 rounded-md border-2 border-primary bg-primary-95/60 p-4 xl:px-3 xl:py-3.5">
           <p className="text-xs font-semibold text-primary-on-container">Valor ideal estimado</p>
-          <p className="font-numeric mt-1 whitespace-nowrap text-xl font-semibold text-primary-on-container xl:text-2xl">
+          <p className="font-numeric mt-1 whitespace-nowrap text-xl font-semibold tracking-tight text-primary-on-container xl:text-[19px]">
             {formatCurrency(fair_price.ideal_brl)}
           </p>
           <p className="mt-1 text-xs text-primary-on-container/85">
@@ -81,81 +80,31 @@ export function FairPriceRangeCard({ evaluation }: FairPriceRangeCardProps) {
           </p>
         </div>
 
-        <div className="min-w-0 rounded-md border border-outline-variant bg-surface-low p-4">
+        <div className="min-w-0 rounded-md border border-outline-variant bg-surface-low p-4 xl:px-3 xl:py-3.5">
           <p className="text-xs font-medium text-surface-on-variant">Teto recomendado</p>
-          <p className="font-numeric mt-1 whitespace-nowrap text-lg font-semibold text-on-background xl:text-xl">
+          <p className="font-numeric mt-1 whitespace-nowrap text-lg font-semibold tracking-tight text-on-background xl:text-[17px]">
             {formatCurrency(fair_price.max_brl)}
           </p>
           <p className="mt-1 text-xs text-surface-on-variant">Acima disso, negocie ou compare</p>
         </div>
       </div>
 
-      {/* Referência FIPE + Tendência histórica */}
+      {/* Referência FIPE + Tendência histórica (4 cartões ou gráfico expandido) */}
       <div className="mt-5 rounded-md border border-outline-variant bg-surface-low p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-medium text-surface-on-variant">
-              Tabela FIPE oficial ({evaluation.vehicle.reference_month})
-            </p>
-            <p className="font-numeric mt-0.5 text-lg font-semibold text-on-background">
-              {formatCurrency(fipe.price_brl)}
-            </p>
-          </div>
-
-          {trend !== null && (
-            <div
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                trend > 0.2
-                  ? 'bg-warning-container text-warning-on-container'
-                  : trend < -0.2
-                    ? 'bg-great-deal-container text-great-deal-on-container'
-                    : 'bg-surface-container text-surface-on-variant'
-              }`}
-            >
-              {trend > 0.2 ? (
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : trend < -0.2 ? (
-                <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span className="font-numeric">{formatPercent(trend)}</span>
-              <span>nos últimos meses</span>
-            </div>
-          )}
+        <div>
+          <p className="text-xs font-medium text-surface-on-variant">
+            Tabela FIPE oficial ({evaluation.vehicle.reference_month})
+          </p>
+          <p className="font-numeric mt-0.5 text-lg font-semibold text-on-background">
+            {formatCurrency(fipe.price_brl)}
+          </p>
         </div>
 
-        {fipe.history.length > 1 && (
-          <div className="mt-4">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {fipe.history.slice(-4).map((point) => {
-                const heightPercent =
-                  maxHist === minHist
-                    ? 65
-                    : Math.round(35 + ((point.price_brl - minHist) / histSpread) * 65);
-                return (
-                  <div
-                    key={point.month}
-                    className="rounded border border-outline-variant/80 bg-surface-bright p-2.5"
-                  >
-                    <div className="flex h-7 items-end">
-                      <div
-                        className="w-full rounded-sm bg-primary/25"
-                        style={{ height: `${heightPercent}%` }}
-                      />
-                    </div>
-                    <p className="font-numeric mt-1.5 text-xs font-semibold text-on-background">
-                      {formatCurrency(point.price_brl)}
-                    </p>
-                    <p className="truncate text-[11px] capitalize text-surface-on-variant">
-                      {point.month}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <FipeHistoryChart
+          history={fipe.history}
+          trendPercent={trend}
+          dismissBoundaryRef={cardRef}
+        />
       </div>
 
       {/* Dica prática de negociação */}
