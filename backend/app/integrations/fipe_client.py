@@ -97,6 +97,15 @@ def _extract_year_from_code(year_code: str) -> int | None:
     return None
 
 
+def format_fipe_year_label(name: str, code: str = "") -> str:
+    """Traduz o código oficial FIPE '32000' (Zero KM) para rótulo legível '0 km (Novo) · ...'."""
+    cleaned = name.strip()
+    if code.strip().startswith("32000-") or re.match(r"^32000\b", cleaned):
+        fuel_part = re.sub(r"^32000\b[\s\-·]*", "", cleaned).strip()
+        return f"0 km (Novo) · {fuel_part}" if fuel_part else "0 km (Novo)"
+    return cleaned
+
+
 @dataclass(frozen=True)
 class FipeCatalogFetchResult:
     """Resultado bruto de consulta de catálogo (marcas, modelos ou anos)."""
@@ -163,7 +172,10 @@ class FipeClient:
         try:
             payload = await self._request_json(primary_url, use_parallelum_headers=True)
             items = [
-                FipeCatalogItem(code=str(entry["code"]), name=str(entry["name"]))
+                FipeCatalogItem(
+                    code=str(entry["code"]),
+                    name=format_fipe_year_label(str(entry["name"]), str(entry["code"])),
+                )
                 for entry in payload
                 if isinstance(entry, dict) and "code" in entry and "name" in entry
             ]
@@ -244,7 +256,10 @@ class FipeClient:
         try:
             payload = await self._request_json(primary_url, use_parallelum_headers=True)
             items = [
-                FipeCatalogItem(code=str(entry["code"]), name=str(entry["name"]))
+                FipeCatalogItem(
+                    code=str(entry["code"]),
+                    name=format_fipe_year_label(str(entry["name"]), str(entry["code"])),
+                )
                 for entry in payload
                 if isinstance(entry, dict) and "code" in entry and "name" in entry
             ]

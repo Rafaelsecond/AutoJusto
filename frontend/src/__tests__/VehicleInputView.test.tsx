@@ -48,7 +48,10 @@ describe('VehicleInputView', () => {
       source: 'parallelum',
       cached: true,
       stale: false,
-      items: [{ code: '2020-5', name: '2020 Flex' }],
+      items: [
+        { code: '2020-5', name: '2020 Flex' },
+        { code: '32000-5', name: '32000 Flex' },
+      ],
     });
   });
 
@@ -126,6 +129,8 @@ describe('VehicleInputView', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Ano / combustível')).not.toBeDisabled();
     });
+    expect(screen.getByRole('option', { name: '0 km (Novo) · Flex' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '32000 Flex' })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Ano / combustível'), '2020-5');
 
     await user.type(screen.getByLabelText(/Preço pedido/i), '72.500,00');

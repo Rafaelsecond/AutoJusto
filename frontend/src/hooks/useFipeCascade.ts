@@ -52,6 +52,18 @@ export interface UseFipeCascadeResult {
  * incluindo retry individual, preservação de rascunho já selecionado e
  * pré-seleção automática a partir das pistas extraídas no modo "Colar Anúncio".
  */
+function formatFipeYearOption(item: FipeItem): FipeItem {
+  const trimmed = item.name.trim();
+  if (item.code.startsWith('32000-') || /^32000\b/.test(trimmed)) {
+    const fuel = trimmed.replace(/^32000\b[\s\-·]*/, '').trim();
+    return {
+      ...item,
+      name: fuel ? `0 km (Novo) · ${fuel}` : '0 km (Novo)',
+    };
+  }
+  return item;
+}
+
 export function useFipeCascade({
   vehicleType,
   brandCode,
@@ -181,10 +193,11 @@ export function useFipeCascade({
     api
       .fetchFipeYears(brandCode, modelCode, vehicleType, controller.signal)
       .then((response) => {
-        setYears(response.items);
+        const formattedYears = response.items.map(formatFipeYearOption);
+        setYears(formattedYears);
         if (pendingYearHint) {
           const yearStr = String(pendingYearHint);
-          const matchedYear = response.items.find((item) => item.name.includes(yearStr));
+          const matchedYear = formattedYears.find((item) => item.name.includes(yearStr));
           if (matchedYear) {
             updateDraft({ yearCode: matchedYear.code });
           }

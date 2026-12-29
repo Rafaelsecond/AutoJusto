@@ -949,3 +949,12 @@ def test_dossier_resolves_via_parallelum_when_brasilapi_is_down(
         )
         assert moto_resp.status_code == 200
         assert moto_resp.json()["status"] == "ready"
+
+
+def test_format_fipe_year_label_translates_zero_km_32000() -> None:
+    from app.integrations.fipe_client import format_fipe_year_label
+
+    assert format_fipe_year_label("32000 Flex", "32000-5") == "0 km (Novo) · Flex"
+    assert format_fipe_year_label("32000 Gasolina", "32000-1") == "0 km (Novo) · Gasolina"
+    assert format_fipe_year_label("32000", "32000-1") == "0 km (Novo)"
+    assert format_fipe_year_label("2025 Flex", "2025-5") == "2025 Flex"
