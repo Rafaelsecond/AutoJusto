@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
-import { ArrowDownRight, ArrowUpRight, Maximize2, Minus, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Maximize2, Minimize2, Minus } from 'lucide-react';
 import type { FipeHistoryPoint } from '../types/api';
 import { formatCurrency, formatPercent } from '../utils/format';
 
@@ -134,24 +134,24 @@ export function FipeHistoryChart({
   const trendTone =
     computedTrend !== null && computedTrend > 0.2
       ? {
-          stroke: '#9B4500',
-          fillStart: 'rgba(155, 69, 0, 0.22)',
-          fillEnd: 'rgba(155, 69, 0, 0.01)',
+          stroke: 'rgb(var(--aj-warning))',
+          fillStart: 'rgb(var(--aj-warning) / 0.22)',
+          fillEnd: 'rgb(var(--aj-warning) / 0.01)',
           badgeClass: 'bg-warning-container text-warning-on-container',
           Icon: ArrowUpRight,
         }
       : computedTrend !== null && computedTrend < -0.2
         ? {
-            stroke: '#006A63',
-            fillStart: 'rgba(0, 106, 99, 0.22)',
-            fillEnd: 'rgba(0, 106, 99, 0.01)',
+            stroke: 'rgb(var(--aj-great-deal))',
+            fillStart: 'rgb(var(--aj-great-deal) / 0.22)',
+            fillEnd: 'rgb(var(--aj-great-deal) / 0.01)',
             badgeClass: 'bg-great-deal-container text-great-deal-on-container',
             Icon: ArrowDownRight,
           }
         : {
-            stroke: '#29667E',
-            fillStart: 'rgba(41, 102, 126, 0.20)',
-            fillEnd: 'rgba(41, 102, 126, 0.01)',
+            stroke: 'rgb(var(--aj-primary))',
+            fillStart: 'rgb(var(--aj-primary) / 0.20)',
+            fillEnd: 'rgb(var(--aj-primary) / 0.01)',
             badgeClass: 'bg-primary-95 text-primary-on-container',
             Icon: Minus,
           };
@@ -304,7 +304,11 @@ export function FipeHistoryChart({
                     cx={pt.x}
                     cy={pt.y}
                     r={idx === miniCoords.length - 1 ? 3 : 2}
-                    fill={idx === miniCoords.length - 1 ? trendTone.stroke : '#FFFFFF'}
+                    fill={
+                      idx === miniCoords.length - 1
+                        ? trendTone.stroke
+                        : 'rgb(var(--aj-surface-bright))'
+                    }
                     stroke={trendTone.stroke}
                     strokeWidth="1.5"
                   />
@@ -348,10 +352,10 @@ export function FipeHistoryChart({
                 tabIndex={isExpanded ? 0 : -1}
                 onClick={() => setIsExpanded(false)}
                 aria-label="Recolher gráfico de oscilação FIPE"
-                className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-outline-variant bg-surface-low px-2.5 py-0.5 text-[11px] font-semibold text-surface-on-variant hover:border-primary hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                title="Recolher gráfico"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-low text-primary/80 transition-all hover:border-primary hover:bg-primary-95/60 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
-                <span>Recolher</span>
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -379,7 +383,7 @@ export function FipeHistoryChart({
                       x2={fullW - padRight + 14}
                       y1={y}
                       y2={y}
-                      stroke="#CFD8DF"
+                      stroke="rgb(var(--aj-outline-variant))"
                       strokeWidth="1"
                       strokeDasharray={step === 1 ? undefined : '3 4'}
                       opacity="0.7"
@@ -414,7 +418,7 @@ export function FipeHistoryChart({
                       cx={item.x}
                       cy={item.y}
                       r={item.isLatest ? 4.5 : 3.5}
-                      fill={item.isLatest ? trendTone.stroke : '#FFFFFF'}
+                      fill={item.isLatest ? trendTone.stroke : 'rgb(var(--aj-surface-bright))'}
                       stroke={trendTone.stroke}
                       strokeWidth="2"
                     />
@@ -424,8 +428,12 @@ export function FipeHistoryChart({
                       textAnchor="middle"
                       fontSize="11.5"
                       fontWeight={item.isLatest ? '700' : '600'}
-                      fill={item.isLatest ? '#151D21' : '#40484D'}
-                      stroke="#FFFFFF"
+                      fill={
+                        item.isLatest
+                          ? 'rgb(var(--aj-on-background))'
+                          : 'rgb(var(--aj-surface-on-variant))'
+                      }
+                      stroke="rgb(var(--aj-surface-bright))"
                       strokeWidth="4"
                       strokeLinejoin="round"
                       style={{
@@ -441,7 +449,7 @@ export function FipeHistoryChart({
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight={item.isLatest ? '600' : '500'}
-                      fill="#576064"
+                      fill="rgb(var(--aj-outline))"
                     >
                       {item.shortMonth}
                     </text>
@@ -449,10 +457,6 @@ export function FipeHistoryChart({
                 ))}
               </svg>
             </div>
-
-            <p className="mt-1 text-center text-[10px] text-surface-on-variant/80">
-              Toque fora do gráfico para voltar aos cartões
-            </p>
             </div>
           </div>
         </div>

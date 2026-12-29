@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Loader2, RefreshCw, Search } from 'lucide-react';
 import type { FipeItem } from '../types/api';
 
 interface SearchableSelectProps {
   id: string;
   label: string;
+  labelAction?: ReactNode;
   placeholder: string;
   searchPlaceholder?: string;
   items: FipeItem[];
@@ -24,6 +25,7 @@ interface SearchableSelectProps {
 export function SearchableSelect({
   id,
   label,
+  labelAction,
   placeholder,
   searchPlaceholder = 'Filtrar opções...',
   items,
@@ -54,16 +56,19 @@ export function SearchableSelect({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-[28px] items-center justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium text-on-background">
           {label}
         </label>
-        {loading && (
-          <span className="inline-flex items-center gap-1 text-xs text-primary">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            Carregando...
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {loading && (
+            <span className="inline-flex items-center gap-1 text-xs text-primary">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              Carregando...
+            </span>
+          )}
+          {labelAction}
+        </div>
       </div>
 
       {showFilterInput && (

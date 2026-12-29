@@ -6,6 +6,7 @@ interface InfoPopoverProps {
   label: string;
   children: ReactNode;
   align?: 'left' | 'right';
+  size?: 'md' | 'sm';
 }
 
 /**
@@ -13,7 +14,12 @@ interface InfoPopoverProps {
  * Renderiza o balão via Portal em document.body quando há coordenadas reais de viewport,
  * evitando deslocamentos causados por ancestrais com transform/animation (ex.: .panel-enter).
  */
-export function InfoPopover({ label, children, align = 'left' }: InfoPopoverProps) {
+export function InfoPopover({
+  label,
+  children,
+  align = 'left',
+  size = 'md',
+}: InfoPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [fixedStyle, setFixedStyle] = useState<{ top: number; left: number; width: number } | null>(
     null,
@@ -131,13 +137,15 @@ export function InfoPopover({ label, children, align = 'left' }: InfoPopoverProp
         aria-expanded={isOpen}
         aria-controls={popoverId}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          size === 'sm' ? 'h-7 w-7' : 'h-8 w-8'
+        } ${
           isOpen
             ? 'border-primary bg-primary-95 text-primary'
             : 'border-outline-variant bg-surface-low text-surface-on-variant hover:border-primary hover:bg-primary-95/60 hover:text-primary'
         }`}
       >
-        <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        <AlertCircle className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden="true" />
       </button>
 
       {popoverNode && fixedStyle && typeof document !== 'undefined'

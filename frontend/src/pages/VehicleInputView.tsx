@@ -380,46 +380,44 @@ export function VehicleInputView({
         )}
 
         {/* 1. Seleção do Veículo na Tabela FIPE */}
-        <fieldset className="mt-4 space-y-3.5 sm:mt-5 sm:space-y-4">
-          <legend className="sr-only">1. Qual é o veículo? (Tabela FIPE)</legend>
-
-          <div className="flex items-center justify-between gap-2">
-            <span
-              aria-hidden="true"
-              className="min-w-0 text-[11px] font-semibold uppercase leading-tight tracking-wide text-surface-on-variant sm:text-sm"
-            >
-              1. Qual é o veículo? (Tabela FIPE)
-            </span>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={handleResetClick}
-                disabled={!hasDraftChanges}
-                className={`inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[36px] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
-                  hasDraftChanges
-                    ? 'border-outline-variant bg-surface-bright text-on-background hover:border-primary hover:bg-primary-95/50 hover:text-primary'
-                    : 'cursor-not-allowed border-outline-variant/60 bg-surface-low text-outline/60'
-                }`}
-              >
-                <RotateCcw className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                <span>Limpar pesquisa</span>
-              </button>
-
-              <InfoPopover label="Como funciona a limpeza da pesquisa" align="right">
-                <p>
-                  Seus dados continuam salvos ao navegar entre as telas. Toque em{' '}
-                  <strong className="font-semibold text-on-background">Limpar pesquisa</strong> para
-                  começar outro veículo.
-                </p>
-              </InfoPopover>
-            </div>
-          </div>
+        <fieldset className="mt-6 space-y-4 border-t border-outline-variant pt-6">
+          <legend className="pr-2 text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
+            1. Qual é o veículo? (Tabela FIPE)
+          </legend>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <SearchableSelect
               id="fipe-brand"
               label="Marca"
+              labelAction={
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleResetClick}
+                    disabled={!hasDraftChanges}
+                    className={`inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      hasDraftChanges
+                        ? 'border-outline-variant bg-surface-bright text-on-background hover:border-primary hover:bg-primary-95/50 hover:text-primary'
+                        : 'cursor-not-allowed border-outline-variant/60 bg-surface-low text-outline/60'
+                    }`}
+                  >
+                    <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Limpar pesquisa</span>
+                  </button>
+
+                  <InfoPopover
+                    label="Como funciona a limpeza da pesquisa"
+                    align="right"
+                    size="sm"
+                  >
+                    <p>
+                      Seus dados continuam salvos ao navegar entre as telas. Toque em{' '}
+                      <strong className="font-semibold text-on-background">Limpar pesquisa</strong>{' '}
+                      para começar outro veículo.
+                    </p>
+                  </InfoPopover>
+                </div>
+              }
               placeholder="Selecione a marca"
               searchPlaceholder={
                 isMotorcycle
@@ -470,7 +468,7 @@ export function VehicleInputView({
 
         {/* 2. Preço pedido, KM e UF */}
         <fieldset className="mt-7 space-y-4 border-t border-outline-variant pt-6">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
+          <legend className="pr-2 text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
             2. Dados do anúncio e localização
           </legend>
 
@@ -549,7 +547,7 @@ export function VehicleInputView({
 
         {/* 3. Estado de conservação */}
         <fieldset className="mt-7 space-y-3 border-t border-outline-variant pt-6">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
+          <legend className="pr-2 text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
             3. Estado de conservação
           </legend>
 
@@ -578,7 +576,7 @@ export function VehicleInputView({
 
         {/* 4. Histórico documentado */}
         <fieldset className="mt-7 space-y-3 border-t border-outline-variant pt-6">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
+          <legend className="pr-2 text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
             4. {isMotorcycle ? 'Histórico da moto' : 'Histórico do veículo'}
           </legend>
 
@@ -631,7 +629,7 @@ export function VehicleInputView({
 
         {/* 5. Laudo Cautelar */}
         <fieldset className="mt-7 space-y-3 border-t border-outline-variant pt-6">
-          <legend className="text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
+          <legend className="pr-2 text-sm font-semibold uppercase tracking-wide text-surface-on-variant">
             5. Laudo cautelar e apontamentos
           </legend>
 
