@@ -78,6 +78,35 @@ def parse_brl_price(raw_price: str | int | float) -> float:
     return round(value, 2)
 
 
+_PT_BR_MONTHS: dict[str, int] = {
+    "janeiro": 1,
+    "fevereiro": 2,
+    "marco": 3,
+    "março": 3,
+    "abril": 4,
+    "maio": 5,
+    "junho": 6,
+    "julho": 7,
+    "agosto": 8,
+    "setembro": 9,
+    "outubro": 10,
+    "novembro": 11,
+    "dezembro": 12,
+}
+
+
+def _parse_ptbr_month_sort_key(month_label: str) -> tuple[int, int] | None:
+    """Converte rótulos como 'outubro de 2026' em (2026, 10) para ordenação cronológica."""
+    cleaned = month_label.strip().lower()
+    match = re.search(r"([a-zç]+)\s+de\s+(\d{4})", cleaned)
+    if not match:
+        return None
+    month_num = _PT_BR_MONTHS.get(match.group(1))
+    if month_num is None:
+        return None
+    return (int(match.group(2)), month_num)
+
+
 def _compute_trend_percent(history: list[FipeHistoryPoint]) -> float | None:
     """Calcula a variação percentual entre o ponto mais antigo e o mais recente da série."""
     if len(history) < 2:
@@ -543,8 +572,8 @@ class FipeClient:
             if isinstance(payload, dict)
             else (payload if isinstance(payload, list) else [])
         )
-        points: list[FipeHistoryPoint] = []
-        for entry in raw_points[-6:]:
+        parsed_entries: list[tuple[tuple[int, int, int], FipeHistoryPoint]] = []
+        for idx, entry in enumerate(raw_points):
             if not isinstance(entry, dict):
                 continue
             raw_month = entry.get("month") or entry.get("reference")
@@ -552,12 +581,24 @@ class FipeClient:
             if not raw_month or not raw_price:
                 continue
             try:
-                points.append(
-                    FipeHistoryPoint(
-                        month=str(raw_month).strip(),
-                        price_brl=parse_brl_price(raw_price),
-                    )
+                month_str = str(raw_month).strip()
+                point = FipeHistoryPoint(
+                    month=month_str,
+                    price_brl=parse_brl_price(raw_price),
                 )
             except ValueError:
                 continue
-        return points
+
+            raw_ref = str(entry.get("reference", "")).strip()
+            month_key = _parse_ptbr_month_sort_key(month_str)
+            if raw_ref.isdigit():
+                sort_key = (0, int(raw_ref), idx)
+            elif month_key is not None:
+                sort_key = (1, month_key[0] * 100 + month_key[1], idx)
+            else:
+                sort_key = (2, idx, idx)
+            parsed_entries.append((sort_key, point))
+
+        # Ordena sempre do mês mais antigo para o mais recente (ex.: out -> nov -> dez)
+        parsed_entries.sort(key=lambda item: item[0])
+        return [point for _, point in parsed_entries[-6:]]

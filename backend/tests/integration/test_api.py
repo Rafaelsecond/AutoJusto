@@ -958,3 +958,31 @@ def test_format_fipe_year_label_translates_zero_km_32000() -> None:
     assert format_fipe_year_label("32000 Gasolina", "32000-1") == "0 km (Novo) · Gasolina"
     assert format_fipe_year_label("32000", "32000-1") == "0 km (Novo)"
     assert format_fipe_year_label("2025 Flex", "2025-5") == "2025 Flex"
+
+
+async def test_fetch_history_orders_chronologically_and_computes_accurate_trend() -> None:
+    """Garante ordenação cronológica (mais antigo -> atual) quando Parallelum vem invertida."""
+    import httpx
+
+    from app.integrations.fipe_client import FipeClient, _compute_trend_percent
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "priceHistory": [
+                    {"month": "dezembro de 2026", "price": "R$ 99.000,00", "reference": "340"},
+                    {"month": "novembro de 2026", "price": "R$ 99.500,00", "reference": "339"},
+                    {"month": "outubro de 2026", "price": "R$ 100.000,00", "reference": "338"},
+                ]
+            },
+        )
+
+    client = FipeClient(transport=httpx.MockTransport(handler))
+    points = await client.fetch_history("005509-3", "2020-5")
+    assert [p.month for p in points] == [
+        "outubro de 2026",
+        "novembro de 2026",
+        "dezembro de 2026",
+    ]
+    assert _compute_trend_percent(points) == -1.0
