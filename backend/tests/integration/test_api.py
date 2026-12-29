@@ -986,3 +986,91 @@ async def test_fetch_history_orders_chronologically_and_computes_accurate_trend(
         "dezembro de 2026",
     ]
     assert _compute_trend_percent(points) == -1.0
+
+
+async def test_fetch_history_selects_most_recent_six_months_from_twelve_month_series() -> None:
+    """Quando a Parallelum retorna 12 meses (dez -> jan), mantém os 6 mais recentes (jul -> dez)."""
+    import httpx
+
+    from app.integrations.fipe_client import FipeClient
+
+    twelve_months_desc = [
+        {"month": "dezembro de 2026", "price": "R$ 69.138,00", "reference": "340"},
+        {"month": "novembro de 2026", "price": "R$ 71.370,00", "reference": "339"},
+        {"month": "outubro de 2026", "price": "R$ 70.137,00", "reference": "338"},
+        {"month": "setembro de 2026", "price": "R$ 69.995,00", "reference": "337"},
+        {"month": "agosto de 2026", "price": "R$ 70.388,00", "reference": "336"},
+        {"month": "julho de 2026", "price": "R$ 70.733,00", "reference": "335"},
+        {"month": "junho de 2026", "price": "R$ 71.584,00", "reference": "334"},
+        {"month": "maio de 2026", "price": "R$ 69.967,00", "reference": "333"},
+        {"month": "abril de 2026", "price": "R$ 70.864,00", "reference": "332"},
+        {"month": "março de 2026", "price": "R$ 71.106,00", "reference": "331"},
+        {"month": "fevereiro de 2026", "price": "R$ 71.104,00", "reference": "330"},
+        {"month": "janeiro de 2026", "price": "R$ 73.163,00", "reference": "329"},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"priceHistory": twelve_months_desc})
+
+    client = FipeClient(transport=httpx.MockTransport(handler))
+    points = await client.fetch_history("001488-5", "2020-5")
+    assert [p.month for p in points] == [
+        "julho de 2026",
+        "agosto de 2026",
+        "setembro de 2026",
+        "outubro de 2026",
+        "novembro de 2026",
+        "dezembro de 2026",
+    ]
+
+
+async def test_fipe_service_invalidates_legacy_jan_to_jun_cache(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    """Invalida cache antigo cujo histórico (jan-jun) não contém o mês de referência atual."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.fipe_service import FipeService
+
+    app = make_test_app()
+    with TestClient(app), app.state.session_factory() as db:
+        service = FipeService(db=db, fipe_client=app.state.fipe_client)
+        # Semeia uma entrada de cache envenenada (referência atual de março/2026, mas série antiga)
+        stale_payload = {
+            "vehicle": {
+                "fipe_code": "005509-3",
+                "brand": "VW - VolksWagen",
+                "model": "Polo 1.0 200 TSI Comfortline Automático",
+                "model_year": 2020,
+                "fuel": "Flex",
+                "reference_month": "dezembro de 2026",
+                "vehicle_type": "cars",
+            },
+            "price_brl": 74500.0,
+            "history": [
+                {"month": "janeiro de 2026", "price_brl": 76000.0},
+                {"month": "junho de 2026", "price_brl": 75000.0},
+            ],
+            "trend_percent": -1.3,
+        }
+        now = datetime.now(UTC)
+        db.add(
+            FipeCache(
+                cache_key="cars:price:59:8123:2020-5",
+                source="parallelum",
+                payload_json=json.dumps(stale_payload),
+                reference_month="dezembro de 2026",
+                fetched_at=now,
+                expires_at=now + timedelta(hours=24),
+            )
+        )
+        db.commit()
+
+        # Deve ignorar o cache inconsistente e buscar série nova com mês de referência presente
+        refreshed = await service.get_price("59", "8123", "2020-5")
+        assert refreshed.cached is False
+        assert any(
+            pt.month.lower() == refreshed.vehicle.reference_month.lower()
+            for pt in refreshed.history
+        )

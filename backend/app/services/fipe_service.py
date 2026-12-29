@@ -237,6 +237,16 @@ class FipeService:
             items=fetched.items,
         )
 
+    @staticmethod
+    def _has_consistent_history(price: FipePriceResponse) -> bool:
+        """Invalida cache legado cujo histórico não inclui o mês de referência atual."""
+        if len(price.history) < 2:
+            return True
+        ref_month = price.vehicle.reference_month.strip().lower()
+        if not ref_month or ref_month == "atual":
+            return True
+        return any(pt.month.strip().lower() == ref_month for pt in price.history)
+
     async def get_price(
         self,
         brand_code: str,
@@ -249,7 +259,9 @@ class FipeService:
         cache_key = f"{vehicle_type.value}:price:{brand_code}:{model_code}:{year_code}"
         cached_entry = self._get_cache_entry(cache_key)
         if cached_entry is not None and self._is_fresh(cached_entry):
-            return self._price_from_cache(cached_entry, stale=False)
+            cached_price = self._price_from_cache(cached_entry, stale=False)
+            if self._has_consistent_history(cached_price):
+                return cached_price
 
         known_fipe_code: str | None = None
         if cached_entry is not None:
