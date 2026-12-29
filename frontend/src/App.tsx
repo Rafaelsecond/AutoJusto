@@ -707,7 +707,7 @@ export function App() {
         onCloseComplete={handleCloseHomeMenu}
       />
       <div className="flex min-h-screen flex-col bg-background text-on-background no-print">
-        <div className="sticky top-0 z-30 no-print">
+        <div data-sticky-chrome="true" className="sticky top-0 z-30 no-print">
           <Header
             currentView={currentView}
             comparisonCount={comparisons.length}

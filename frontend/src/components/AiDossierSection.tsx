@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -73,6 +73,33 @@ export function AiDossierSection({
   vehicleType = 'cars',
 }: AiDossierSectionProps) {
   const [activeTab, setActiveTab] = useState<DossierTab>('summary');
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  function handleOpenChronicIssues() {
+    setActiveTab('chronic');
+
+    window.requestAnimationFrame(() => {
+      const sectionEl = sectionRef.current;
+      if (!sectionEl || typeof window.scrollTo !== 'function') return;
+
+      const stickyChrome = document.querySelector<HTMLElement>('[data-sticky-chrome="true"]');
+      const stickyHeight = stickyChrome ? stickyChrome.getBoundingClientRect().height : 120;
+      const gapPx = 12;
+      const targetTop = Math.max(
+        0,
+        window.scrollY + sectionEl.getBoundingClientRect().top - stickyHeight - gapPx,
+      );
+
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.scrollTo({
+        top: targetTop,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
+    });
+  }
 
   const sortedChronicIssues = data?.dossier ? sortChronicIssues(data.dossier.chronic_issues) : [];
   const quickSpecs = data?.dossier?.quick_specs ?? null;
@@ -94,6 +121,7 @@ export function AiDossierSection({
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Dossiê Inteligente do Modelo"
       className="rounded-lg border border-outline-variant bg-surface-bright p-5 sm:p-6"
     >
@@ -203,7 +231,7 @@ export function AiDossierSection({
             })}
           </div>
 
-          <div className="mt-4">
+          <div key={activeTab} className="mt-4 panel-enter">
             {activeTab === 'summary' && (
               <div className="space-y-4 text-sm leading-relaxed text-surface-on-variant">
                 <div className="rounded-md bg-surface-low p-4">
@@ -367,7 +395,7 @@ export function AiDossierSection({
                       </div>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('chronic')}
+                        onClick={handleOpenChronicIssues}
                         className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-current/20 bg-surface-bright px-3.5 py-1.5 text-xs font-semibold text-on-background hover:border-primary hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-center"
                       >
                         <span>Ver detalhes em Pontos Crônicos</span>

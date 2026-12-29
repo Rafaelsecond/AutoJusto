@@ -57,9 +57,19 @@ describe('AiDossierSection', () => {
     expect(summaryAlert).toHaveTextContent(/1 ponto crônico de severidade alta/i);
     expect(summaryAlert).toHaveTextContent('Bicos injetores e bomba de alta');
 
-    // Clicar no atalho do alerta leva direto para a aba Pontos Crônicos
+    // Clicar no atalho do alerta leva direto para a aba Pontos Crônicos e rola até o topo da seção
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0);
+        return 1;
+      });
     await user.click(screen.getByRole('button', { name: /Ver detalhes em Pontos Crônicos/i }));
     expect(screen.getByText('Severidade alta')).toBeInTheDocument();
+    expect(scrollSpy).toHaveBeenCalledTimes(1);
+    scrollSpy.mockRestore();
+    rafSpy.mockRestore();
 
     await user.click(screen.getByRole('tab', { name: /Prós & Contras/i }));
     expect(screen.getByText('Consumo equilibrado')).toBeInTheDocument();
