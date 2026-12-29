@@ -1,24 +1,62 @@
 # AutoJusto
 
+[![CI](https://github.com/Rafaelsecond/AutoJusto/actions/workflows/ci.yml/badge.svg)](https://github.com/Rafaelsecond/AutoJusto/actions/workflows/ci.yml)
+[![Demo ao Vivo](https://img.shields.io/badge/Demo%20ao%20Vivo-autojusto--web.onrender.com-0D536B?style=flat)](https://autojusto-web.onrender.com)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19-20232A?style=flat&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 **Descubra se o preço do veículo é justo em 30 segundos.**
 
-O **AutoJusto** é uma aplicação web *mobile-first* construída para reduzir a **assimetria de informação** na compra de **carros e motos usados** no Brasil. Ele evolui um conceito originalmente acadêmico de avaliação inteligente de veículos para um produto prático, transparente e confiável: em poucos cliques — o comprador cruza o valor oficial da Tabela FIPE com o estado real do veículo, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
+O **AutoJusto** é uma aplicação web *mobile-first* (instalável como **PWA**) construída para reduzir a **assimetria de informação** na compra de **carros e motos usados** no Brasil. Em poucos toques, o comprador cruza o valor oficial da Tabela FIPE com quilometragem, conservação, histórico e laudo cautelar, entende **cada real** de ajuste no preço e sai pronto para negociar com segurança.
+
+> **Demo ao vivo:** **[https://autojusto-web.onrender.com](https://autojusto-web.onrender.com)** *(instalável no celular como app/PWA).*
+> *Nota: a API roda no plano gratuito do Render; se o servidor estiver adormecido por inatividade, a primeira consulta pode levar cerca de 40–50 segundos para acordar (*cold start*), ficando instantânea logo em seguida.*
 
 ---
 
-## Principais Recursos do MVP
+## Visão Geral da Interface
 
-- **Suporte completo a Carros e Motos:** seletor rápido `Carros` / `Motos` com consultas FIPE dedicadas, referência de quilometragem ajustada (`13.500 km/ano` carros, `9.000 km/ano` motos), alíquotas estaduais de IPVA próprias para motos, portais específicos (`MOTO.com.br`, Webmotors/OLX/ML Motos) e checklist presencial sob medida.
-- **Consulta FIPE ao vivo com cache e resiliência:** integração com a **Parallelum FIPE API v2** (primária) e fallback automático para a **BrasilAPI FIPE**, respaldados por cache local em banco de dados (7 dias para catálogo, 24h para cotações) com estratégia *stale-while-error* e histórico de tendência recente.
-- **Modo "Colar Anúncio" 100% local + preservação do formulário:** o comprador pode colar o texto de qualquer anúncio diretamente no navegador. Um parser local (Regex/heurísticas) extrai preço, ano, quilometragem, tipo de veículo e indícios de marca/modelo, além de sinalizar **palavras de alerta** (*leilão*, *sinistro*, *repasse*, *monta*, *moto de app*, *abaixo da FIPE*, *sem garantia*) — sem enviar texto ou URLs de portais terceiros ao servidor. Os dados preenchidos permanecem salvos na sessão ao navegar entre telas até o usuário acionar **"Limpar pesquisa"**.
+<table>
+  <tr>
+    <td align="center" width="32%">
+      <img src="docs/screenshots/menu-mobile.png" alt="Tela-menu inicial Liquid Glass no celular" width="230" /><br />
+      <sub><b>Menu inicial Liquid Glass (Mobile)</b><br/>Com gesto de arrastar para cima</sub>
+    </td>
+    <td align="center" width="68%">
+      <img src="docs/screenshots/entrada-desktop.png" alt="Tela de entrada com seleção Carros/Motos e busca FIPE" width="520" /><br />
+      <sub><b>Entrada rápida — Carros &amp; Motos (Desktop)</b><br/>Busca FIPE oficial ou colar anúncio 100% local</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="32%">
+      <img src="docs/screenshots/dossie-mobile.png" alt="Dossiê IA v4 com ficha rápida, consumo e estimativa de seguro" width="230" /><br />
+      <sub><b>Ficha, Consumo &amp; Seguro IA (Mobile)</b><br/>Estimativas transparentes com ícones explicativos</sub>
+    </td>
+    <td align="center" width="68%">
+      <img src="docs/screenshots/laudo-desktop.png" alt="Laudo Inteligente com Termômetro de Oportunidade, Faixa Justa e Conta Aberta" width="520" /><br />
+      <sub><b>Laudo Inteligente &amp; Conta Aberta (Desktop)</b><br/>Termômetro, Faixa Justa e decomposição passo a passo</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Principais Recursos
+
+- **Experiência *Mobile-First* & PWA Instalável:** tela-menu inicial *Liquid Glass* com gesto de arrastar para cima, barra de navegação fixa translúcida, suporte a instalação direta na tela inicial do celular (`manifest.webmanifest` + Service Worker) e **Guia Prático** interativo com passo a passo para 5 situações reais de compra.
+- **Suporte completo a Carros e Motos:** seletor rápido `Carros` / `Motos` com consultas FIPE dedicadas (incluindo tradução amigável do código `32000` da FIPE para `0 km (Novo)`), referência de quilometragem ajustada (`13.500 km/ano` carros, `9.000 km/ano` motos), alíquotas estaduais de IPVA próprias para motos, portais específicos (`MOTO.com.br`, Webmotors/OLX/ML Motos) e checklist presencial sob medida.
+- **Consulta FIPE ao vivo com cache O(1) e dupla resiliência:** integração com a **Parallelum FIPE API v2** (primária — inclusive para consultas por código FIPE) e fallback automático para a **BrasilAPI FIPE**, respaldados por cache local em banco de dados (7 dias catálogo, 24h cotações, índice O(1) para metadados oficiais) com estratégia *stale-while-error* e histórico de tendência recente.
+- **Modo "Colar Anúncio" 100% local + preservação do formulário:** parser local (Regex/heurísticas) no navegador extrai preço, ano, quilometragem, tipo de veículo e indícios de marca/modelo, além de sinalizar **palavras de alerta** (*leilão*, *sinistro*, *repasse*, *monta*, *moto de app*, *abaixo da FIPE*, *sem garantia*) — sem enviar texto ou URLs de portais terceiros ao servidor.
 - **Motor Híbrido Explicável (`heuristic-v1`):** calcula a **Faixa Justa** (*Mínimo / Ideal / Teto*) com base na FIPE, quilometragem, conservação, histórico documentado, Laudo Cautelar e liquidez regional (UF), exibindo o **Termômetro de Oportunidade** e a **decomposição (*waterfall*)** linha a linha em `R$` e `%`.
-- **Laudo Cautelar integrado ao cálculo:** considera status (`não feito`, `aprovado`, `aprovado com apontamentos`, `reprovado`) e apontamentos objetivos (`retoque de pintura`, `motor/câmbio`, `estrutural`, `leilão`, `sinistro`, `adulteração de km`) com alertas de risco claros.
-- **Dossiê Inteligente com IA (opcional e assíncrono):** resumo executivo (com alerta compacto para pontos crônicos críticos), histórico no mercado, prós e contras, pontos crônicos calibrados por severidade com **botões de vídeos no YouTube e fotos de referência**, e dicas de negociação gerados via Google Gemini, com cache de **30 dias** por modelo/ano e **degradação graciosa** (o app funciona 100% mesmo sem chave de IA).
-- **Custos Iniciais Estimados:** projeta IPVA (alíquota estadual de carros ou motos, com nota sobre isenção para baixas cilindradas), taxa de transferência e reserva preventiva (3% do valor) para evitar surpresas no orçamento.
-- **Checklist Interativo de Vistoria Presencial (Mobile):** listas dedicadas para **carros** e **motos** (incluindo batentes de guidão, kit relação, bengalas e pneus no modo moto), salvas localmente no aparelho e enriquecidas automaticamente com os pontos crônicos do modelo e seus links visuais.
-- **Meus Orçamentos + Backup `.json` (100% local):** salve até **20 avaliações** no navegador com apelido personalizado (guardando o Dossiê IA e o Checklist juntos) e leve seu histórico entre dispositivos usando **Exportar / Importar backup (`.json`)** — sem precisar criar conta nem armazenar dados no servidor.
-- **Relatório Editorial em PDF (Individual e Comparativo):** gere relatórios A4 minimalistas, vetoriais e completos (com FIPE, conta aberta, Dossiê IA, custos iniciais, checklist marcado e links clicáveis) tanto para um veículo isolado quanto no Comparador, escolhendo entre **Relatório Unificado (1 documento)** ou **Documentos Separados (por veículo)**.
-- **Comparador Lado a Lado + Links de Mercado:** compare de **2 a 4 veículos** (inclusive carros e motos lado a lado) salvos no navegador (`localStorage`) destacando melhor oportunidade e menor custo total, além de atalhos pré-filtrados para conferir anúncios reais em Webmotors, OLX, Mercado Livre, iCarros e MOTO.com.br.
+- **Checagem de Procedência & Interpretador Local de Laudo Cautelar (Nível 2):** bloco opcional na tela do Laudo (mantendo a entrada leve para quem está só "zapeando") com links oficiais `https://` `.gov.br` para o **DETRAN das 27 UFs** e o **Portal SENATRAN**, além de um interpretador 100% local que traduz termos técnicos de laudo (*longarina, pequena/média/grande monta, PT, RENAJUD, gravame, recall*) ignorando negações e recalcula a faixa justa na hora.
+- **Dossiê Inteligente com IA v4 (opcional e assíncrono):** resumo executivo, histórico no mercado, **ficha rápida e consumo médio de referência**, **estimativa anual/mensal de seguro** (perfil qualitativo da IA + cálculo determinístico sobre a FIPE), prós e contras, pontos crônicos calibrados por severidade com **botões de vídeos no YouTube e fotos de referência**, e dicas de negociação gerados via Google Gemini, com cache de **30 dias** e **degradação graciosa**.
+- **Custos Iniciais Estimados:** projeta IPVA (alíquota estadual de carros ou motos, com nota sobre isenção para baixas cilindradas), taxa de transferência e reserva preventiva (3% do valor).
+- **Checklist Interativo de Vistoria Presencial:** listas dedicadas para **carros** e **motos** salvas no aparelho e enriquecidas automaticamente com os pontos crônicos do modelo e seus links visuais.
+- **Meus Orçamentos + Backup amigável (100% local):** salve até **20 avaliações** no navegador com apelido personalizado (guardando o Dossiê IA e o Checklist juntos) e faça backup/restauração validado com proteção contra *prototype pollution* para levar entre dispositivos.
+- **Relatório Editorial em PDF Vetorial (Individual e Comparativo):** geração sob demanda (*lazy-loaded* com `jsPDF`) de relatórios A4 minimalistas com links clicáveis, ficha rápida/seguro e **Checklist sempre iniciando em página própria**, suportando **Relatório Unificado** ou **Documentos Separados**.
+- **Comparador Lado a Lado + Links de Mercado:** compare de **2 a 4 veículos** (inclusive carros e motos lado a lado) destacando melhor oportunidade e menor custo inicial, com atalho direto para incluir o laudo atual e links pré-filtrados para Webmotors, OLX, Mercado Livre, iCarros e MOTO.com.br.
 
 ---
 
@@ -158,9 +196,13 @@ Para ativar o **Dossiê Inteligente**:
 
 ---
 
-## Testes e Verificações de Qualidade
+## Testes, CI (GitHub Actions) e Verificações de Qualidade
 
-### Verificação Completa (Backend + Frontend)
+O repositório conta com pipeline automatizado de **Integração Contínua** em [`.github/workflows/ci.yml`](.github/workflows/ci.yml), executando em paralelo a cada *push* ou *Pull Request* para `main`:
+- **Job Backend (Python 3.12):** `ruff check`, `ruff format --check` e `pytest` (**77 testes**).
+- **Job Frontend (Node.js 22):** `npm ci`, `npm run lint` (`eslint` + `tsc --noEmit`), `vitest` (**81 testes**) e `vite build`.
+
+### Verificação Completa Local (Backend + Frontend)
 
 Na raiz do repositório:
 
@@ -168,7 +210,7 @@ Na raiz do repositório:
 .\scripts\check.ps1
 ```
 
-Esse comando executa sequencialmente (**118 testes automatizados** atualmente: `71` backend + `47` frontend):
+Esse comando executa sequencialmente (**158 testes automatizados**: `77` backend + `81` frontend):
 1. `ruff check .` (lint Python no backend)
 2. `ruff format --check .` (formatação Python no backend)
 3. `pytest` (testes unitários e de integração do backend)
@@ -204,14 +246,17 @@ npm run build
 
 ```text
 Avaliador_carros_usados/
-├── README.md                  # Visão geral e guia rápido (este arquivo)
-├── CHANGELOG.md               # Histórico de versões (v0.1.0 até v0.3.1)
+├── .github/workflows/ci.yml   # Pipeline CI (Ruff + Pytest + ESLint + Vitest + Build)
+├── README.md                  # Visão geral, demo ao vivo, screenshots e guia rápido
+├── CHANGELOG.md               # Histórico de versões
 ├── .env.example               # Modelo de variáveis de ambiente do projeto
 ├── docker-compose.yml         # Ambiente integrado Backend + Frontend
 ├── docs/
+│   ├── screenshots/           # Capturas reais Mobile e Desktop usadas no README
 │   ├── arquitetura.md         # Arquitetura detalhada, contratos API e banco
 │   ├── design-system.md       # Referência visual, cores, tipografia e voz
 │   ├── guia-uso-e-manutencao.md # Guia do comprador, manutenção e glossário
+│   ├── deploy-cloud-run.md    # Guia de deploy em Cloud Run + PWA
 │   └── adr/                   # Registros de decisões arquiteturais (0001–0003)
 ├── scripts/
 │   ├── setup.ps1              # Setup automatizado local (Windows/PowerShell)
@@ -220,12 +265,13 @@ Avaliador_carros_usados/
 │   ├── pyproject.toml         # Dependências, extras ([ai], [postgres], [dev]) e config ruff/pytest
 │   ├── Dockerfile             # Imagem Python 3.14 slim com usuário não-root
 │   ├── app/                   # api/, core/, schemas/, domain/, services/, integrations/, db/
-│   └── tests/                 # unit/ e integration/
-├── frontend/                  # SPA React + TypeScript + Vite + Tailwind CSS
+│   └── tests/                 # unit/ e integration/ (77 testes)
+├── frontend/                  # SPA React + TypeScript + Vite + Tailwind CSS + PWA
 │   ├── .env.example           # Variável pública VITE_API_BASE_URL
 │   ├── Dockerfile             # Multi-stage dev (Vite não-root) e prod (Nginx unprivileged)
 │   ├── nginx.conf             # Fallback SPA e cabeçalhos de segurança (CSP, X-Frame-Options)
-│   └── src/                   # components/, data/, pages/, services/, types/, utils/
+│   ├── public/                # manifest.webmanifest, sw.js e ícones PWA
+│   └── src/                   # components/, data/, hooks/, pages/, services/, types/, utils/ (incl. pdf/)
 └── data/                      # Banco SQLite local em runtime (ignorado no Git)
 ```
 
@@ -234,8 +280,8 @@ Avaliador_carros_usados/
 ## Privacidade (LGPD), Segurança e Aviso Ético
 
 ### Privacidade e LGPD
-- **Sem cadastro obrigatório:** o uso no MVP é totalmente anônimo.
-- **Zero coleta de PII:** o sistema não solicita nem armazena nome, CPF, e-mail, telefone, placa, RENAVAM, endereço IP ou texto de anúncios colados.
+- **Uso anônimo no protótipo:** o aplicativo funciona sem exigir dados pessoais sensíveis.
+- **Zero coleta de PII:** o sistema não solicita nem armazena nome, CPF, e-mail, telefone, placa, RENAVAM, endereço IP, texto de anúncios ou laudos cautelares colados.
 - **Dados do usuário ficam no dispositivo:** o comparador (até 4 veículos), **Meus Orçamentos** (até 20 avaliações com backup `.json`) e o checklist de vistoria presencial são salvos exclusivamente no `localStorage` do navegador (e o rascunho da busca no `sessionStorage`).
 - **Telemetria estritamente anônima:** apenas metadados agregados da avaliação (modelo FIPE, ano, UF, km, faixa justa e veredito) são registrados em `anonymous_evaluations` para futura calibração do motor.
 
