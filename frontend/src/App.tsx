@@ -11,7 +11,9 @@ import {
   getValidChecklistIds,
   sortChronicIssues,
 } from './data/checklistItems';
+import { useAppSettings } from './hooks/useAppSettings';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import type { AppSettingKey, AppSettings } from './utils/settings';
 import { ChecklistView } from './pages/ChecklistView';
 import { ComparatorView } from './pages/ComparatorView';
 import { EvaluationResultView } from './pages/EvaluationResultView';
@@ -25,6 +27,9 @@ const PrintableReport = lazy(() =>
 );
 const SavedBudgetsView = lazy(() =>
   import('./pages/SavedBudgetsView').then((module) => ({ default: module.SavedBudgetsView })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((module) => ({ default: module.SettingsModal })),
 );
 import { api, ApiClientError } from './services/api';
 import type {
@@ -88,12 +93,23 @@ export function App() {
   );
   const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [hasSessionEvaluation, setHasSessionEvaluation] = useState(false);
+  const {
+    settings: appSettings,
+    modifiedCount: modifiedSettingsCount,
+    updateSetting: updateAppSetting,
+    resetSetting: resetAppSetting,
+    resetAllSettings: resetAllAppSettings,
+  } = useAppSettings();
+
   const [currentView, setCurrentView] = useState<AppView>('input');
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Rascunho persistido do formulário na sessão (não perde dados ao navegar entre telas)
-  const [formDraft, setFormDraft] = useState<VehicleFormDraft>(() => loadFormDraft());
+  const [formDraft, setFormDraft] = useState<VehicleFormDraft>(() =>
+    loadFormDraft(appSettings.defaultUf || 'SP'),
+  );
 
   const [currentEvaluation, setCurrentEvaluation] = useState<EvaluationResponse | null>(
     initialStored?.evaluation ?? null,
@@ -146,10 +162,54 @@ export function App() {
 
   const handleResetFormDraft = useCallback(() => {
     clearFormDraft();
-    setFormDraft(createInitialFormDraft());
+    setFormDraft(createInitialFormDraft('cars', appSettings.defaultUf || 'SP'));
     setEvaluationError(null);
     triggerToast('Pesquisa limpa! Pode escolher outro veículo.');
-  }, [triggerToast]);
+  }, [appSettings.defaultUf, triggerToast]);
+
+  const handleUpdateSetting = useCallback(
+    <K extends AppSettingKey>(key: K, value: AppSettings[K]) => {
+      updateAppSetting(key, value);
+      if (key === 'defaultUf') {
+        const nextUf = value as AppSettings['defaultUf'];
+        if (nextUf) {
+          setFormDraft((prev) => {
+            if (prev.brandCode || prev.modelCode || prev.yearCode) return prev;
+            const nextDraft = { ...prev, uf: nextUf };
+            saveFormDraft(nextDraft);
+            return nextDraft;
+          });
+        }
+      }
+    },
+    [updateAppSetting],
+  );
+
+  const handleResetSetting = useCallback(
+    <K extends AppSettingKey>(key: K) => {
+      resetAppSetting(key);
+      if (key === 'defaultUf') {
+        setFormDraft((prev) => {
+          if (prev.brandCode || prev.modelCode || prev.yearCode) return prev;
+          const nextDraft = { ...prev, uf: 'SP' as const };
+          saveFormDraft(nextDraft);
+          return nextDraft;
+        });
+      }
+    },
+    [resetAppSetting],
+  );
+
+  const handleResetAllSettings = useCallback(() => {
+    resetAllAppSettings();
+    setFormDraft((prev) => {
+      if (prev.brandCode || prev.modelCode || prev.yearCode) return prev;
+      const nextDraft = { ...prev, uf: 'SP' as const };
+      saveFormDraft(nextDraft);
+      return nextDraft;
+    });
+    triggerToast('Configurações restauradas para o padrão.');
+  }, [resetAllAppSettings, triggerToast]);
 
   const loadDossierForEvaluation = useCallback(
     (evaluation: EvaluationResponse, fallbackVehicleType?: SavedComparisonItem['inputSnapshot']['vehicle_type']) => {
@@ -723,6 +783,7 @@ export function App() {
             onOpenBudgets={() => navigateTo('budgets')}
             onOpenComparator={() => navigateTo('comparator')}
             onOpenHowItWorks={() => setIsHowItWorksOpen(true)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
           />
           <PageNavBar
             back={navConfig.back}
@@ -880,6 +941,20 @@ export function App() {
           isOpen={isHowItWorksOpen}
           onClose={() => setIsHowItWorksOpen(false)}
         />
+
+        {isSettingsOpen && (
+          <Suspense fallback={null}>
+            <SettingsModal
+              isOpen={isSettingsOpen}
+              settings={appSettings}
+              modifiedCount={modifiedSettingsCount}
+              onUpdateSetting={handleUpdateSetting}
+              onResetSetting={handleResetSetting}
+              onResetAll={handleResetAllSettings}
+              onClose={() => setIsSettingsOpen(false)}
+            />
+          </Suspense>
+        )}
 
         <ExportPdfModal
           isOpen={isExportModalOpen}

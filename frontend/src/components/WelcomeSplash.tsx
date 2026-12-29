@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Scale } from 'lucide-react';
+import { isReducedMotionActive } from '../utils/settings';
 
 interface WelcomeSplashProps {
   /** Duração (em ms) antes de iniciar o fade-out suave. */
@@ -21,10 +22,7 @@ export function WelcomeSplash({ durationMs }: WelcomeSplashProps) {
   const dismissedRef = useRef(false);
   const fadeTimerRef = useRef<number | null>(null);
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion = isReducedMotionActive();
 
   const effectiveDurationMs = prefersReducedMotion ? 350 : durationMs;
   const barTransitionMs = Math.max(280, effectiveDurationMs - 70);

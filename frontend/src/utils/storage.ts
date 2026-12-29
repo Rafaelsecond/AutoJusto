@@ -3,6 +3,7 @@ import type {
   DossierResponse,
   EvaluationResponse,
   SavedComparisonItem,
+  UF,
 } from '../types/api';
 import type { SavedBudget } from '../types/budget';
 import { createInitialFormDraft, type VehicleFormDraft } from '../types/form';
@@ -215,8 +216,8 @@ export function clearChecklistProgress(evaluationId: string): ChecklistProgress 
 // Rascunho do Formulário (sessionStorage)
 // ============================================================================
 
-export function loadFormDraft(): VehicleFormDraft {
-  const initial = createInitialFormDraft();
+export function loadFormDraft(defaultUf: UF = 'SP'): VehicleFormDraft {
+  const initial = createInitialFormDraft('cars', defaultUf);
   try {
     const raw = window.sessionStorage.getItem(FORM_DRAFT_STORAGE_KEY);
     if (!raw) return initial;

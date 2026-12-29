@@ -81,7 +81,7 @@ export function ExportPdfModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-on-background/50 p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px] no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-pdf-modal-title"

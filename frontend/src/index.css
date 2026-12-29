@@ -2,18 +2,266 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+ * Tokens semânticos (RGB triplets para suporte nativo a opacidades do Tailwind)
+ * ========================================================================== */
+:root {
+  color-scheme: light;
+  --aj-primary: 41 102 126;
+  --aj-primary-on: 243 250 255;
+  --aj-primary-container: 169 226 255;
+  --aj-primary-on-container: 13 83 107;
+  --aj-primary-95: 224 244 255;
+
+  --aj-secondary: 82 96 116;
+  --aj-secondary-on: 248 248 255;
+  --aj-secondary-container: 213 227 252;
+  --aj-secondary-on-container: 69 83 103;
+
+  --aj-tertiary: 79 94 133;
+  --aj-tertiary-on: 249 248 255;
+  --aj-tertiary-container: 183 198 242;
+  --aj-tertiary-on-container: 48 63 100;
+
+  --aj-background: 250 252 255;
+  --aj-on-background: 21 29 33;
+
+  --aj-surface: 250 252 255;
+  --aj-surface-bright: 255 255 255;
+  --aj-surface-dim: 219 228 233;
+  --aj-surface-lowest: 255 255 255;
+  --aj-surface-low: 243 246 250;
+  --aj-surface-container: 234 240 245;
+  --aj-surface-high: 225 233 240;
+  --aj-surface-highest: 215 225 234;
+  --aj-surface-on: 21 29 33;
+  --aj-surface-on-variant: 64 72 77;
+
+  --aj-outline: 87 96 100;
+  --aj-outline-variant: 207 216 223;
+
+  --aj-inverse-surface: 21 29 33;
+  --aj-inverse-on-surface: 243 246 250;
+  --aj-inverse-primary: 149 206 234;
+
+  --aj-success: 0 109 48;
+  --aj-success-on: 255 255 255;
+  --aj-success-container: 230 246 236;
+  --aj-success-on-container: 0 33 10;
+
+  --aj-great-deal: 0 106 99;
+  --aj-great-deal-on: 255 255 255;
+  --aj-great-deal-container: 229 247 245;
+  --aj-great-deal-on-container: 0 32 29;
+
+  --aj-warning: 155 69 0;
+  --aj-warning-on: 255 255 255;
+  --aj-warning-container: 255 241 232;
+  --aj-warning-on-container: 51 18 0;
+
+  --aj-error: 186 29 29;
+  --aj-error-on: 255 255 255;
+  --aj-error-container: 255 237 234;
+  --aj-error-on-container: 87 0 3;
+
+  --aj-suspicious: 126 34 206;
+  --aj-suspicious-on: 255 255 255;
+  --aj-suspicious-container: 245 235 255;
+  --aj-suspicious-on-container: 44 0 81;
+}
+
+/* Tema Escuro (Dark Mode real, calmo e legível) */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --aj-primary: 109 194 224;
+  --aj-primary-on: 9 32 42;
+  --aj-primary-container: 24 72 92;
+  --aj-primary-on-container: 206 239 252;
+  --aj-primary-95: 19 46 59;
+
+  --aj-secondary: 162 178 201;
+  --aj-secondary-on: 18 27 38;
+  --aj-secondary-container: 39 51 67;
+  --aj-secondary-on-container: 215 227 247;
+
+  --aj-tertiary: 166 181 224;
+  --aj-tertiary-on: 21 30 56;
+  --aj-tertiary-container: 42 54 89;
+  --aj-tertiary-on-container: 218 227 255;
+
+  --aj-background: 13 20 25;
+  --aj-on-background: 235 242 247;
+
+  --aj-surface: 13 20 25;
+  --aj-surface-bright: 20 30 37;
+  --aj-surface-dim: 10 16 20;
+  --aj-surface-lowest: 17 26 32;
+  --aj-surface-low: 26 38 47;
+  --aj-surface-container: 33 48 59;
+  --aj-surface-high: 41 59 72;
+  --aj-surface-highest: 51 72 87;
+  --aj-surface-on: 235 242 247;
+  --aj-surface-on-variant: 172 188 199;
+
+  --aj-outline: 134 152 164;
+  --aj-outline-variant: 55 74 88;
+
+  --aj-inverse-surface: 235 242 247;
+  --aj-inverse-on-surface: 18 27 33;
+  --aj-inverse-primary: 24 89 112;
+
+  --aj-success: 74 206 132;
+  --aj-success-on: 4 38 18;
+  --aj-success-container: 14 59 35;
+  --aj-success-on-container: 193 247 215;
+
+  --aj-great-deal: 66 209 197;
+  --aj-great-deal-on: 3 38 35;
+  --aj-great-deal-container: 12 60 56;
+  --aj-great-deal-on-container: 187 245 240;
+
+  --aj-warning: 245 166 86;
+  --aj-warning-on: 48 22 0;
+  --aj-warning-container: 72 38 10;
+  --aj-warning-on-container: 255 224 191;
+
+  --aj-error: 245 128 128;
+  --aj-error-on: 64 8 8;
+  --aj-error-container: 79 22 24;
+  --aj-error-on-container: 255 216 214;
+
+  --aj-suspicious: 202 150 250;
+  --aj-suspicious-on: 42 10 68;
+  --aj-suspicious-container: 62 24 94;
+  --aj-suspicious-on-container: 237 217 255;
+}
+
+/* Paleta segura para daltonismo (inspirada em Okabe-Ito: Azul vs Laranja-Âmbar vs Magenta-Roxo) */
+html[data-colorblind='true'] {
+  --aj-success: 0 90 181;
+  --aj-success-on: 255 255 255;
+  --aj-success-container: 224 239 255;
+  --aj-success-on-container: 0 38 82;
+
+  --aj-great-deal: 0 114 178;
+  --aj-great-deal-on: 255 255 255;
+  --aj-great-deal-container: 224 242 254;
+  --aj-great-deal-on-container: 0 44 74;
+
+  --aj-warning: 184 110 0;
+  --aj-warning-on: 255 255 255;
+  --aj-warning-container: 255 244 214;
+  --aj-warning-on-container: 74 42 0;
+
+  --aj-error: 213 94 0;
+  --aj-error-on: 255 255 255;
+  --aj-error-container: 255 234 219;
+  --aj-error-on-container: 89 36 0;
+
+  --aj-suspicious: 147 38 143;
+  --aj-suspicious-on: 255 255 255;
+  --aj-suspicious-container: 249 230 248;
+  --aj-suspicious-on-container: 64 11 62;
+}
+
+html[data-theme='dark'][data-colorblind='true'] {
+  --aj-success: 102 178 255;
+  --aj-success-on: 0 30 66;
+  --aj-success-container: 13 52 94;
+  --aj-success-on-container: 212 234 255;
+
+  --aj-great-deal: 86 180 233;
+  --aj-great-deal-on: 0 34 56;
+  --aj-great-deal-container: 11 58 87;
+  --aj-great-deal-on-container: 207 238 255;
+
+  --aj-warning: 240 201 72;
+  --aj-warning-on: 51 39 0;
+  --aj-warning-container: 77 58 8;
+  --aj-warning-on-container: 255 241 184;
+
+  --aj-error: 255 153 77;
+  --aj-error-on: 64 25 0;
+  --aj-error-container: 89 39 8;
+  --aj-error-on-container: 255 224 199;
+
+  --aj-suspicious: 224 142 221;
+  --aj-suspicious-on: 54 11 52;
+  --aj-suspicious-container: 79 23 76;
+  --aj-suspicious-on-container: 250 219 249;
+}
+
+/* Alto Contraste (WCAG AAA) */
+html[data-contrast='high'] {
+  --aj-background: 255 255 255;
+  --aj-on-background: 0 0 0;
+  --aj-surface: 255 255 255;
+  --aj-surface-bright: 255 255 255;
+  --aj-surface-low: 242 246 250;
+  --aj-surface-container: 227 234 240;
+  --aj-surface-on: 0 0 0;
+  --aj-surface-on-variant: 24 32 36;
+  --aj-outline: 30 38 42;
+  --aj-outline-variant: 92 106 116;
+  --aj-primary: 11 72 94;
+  --aj-primary-on-container: 6 48 64;
+}
+
+html[data-theme='dark'][data-contrast='high'] {
+  --aj-background: 4 7 10;
+  --aj-on-background: 255 255 255;
+  --aj-surface: 4 7 10;
+  --aj-surface-bright: 14 21 27;
+  --aj-surface-lowest: 10 16 21;
+  --aj-surface-low: 22 33 42;
+  --aj-surface-container: 32 47 59;
+  --aj-surface-on: 255 255 255;
+  --aj-surface-on-variant: 222 232 240;
+  --aj-outline: 194 210 222;
+  --aj-outline-variant: 120 144 162;
+  --aj-primary: 143 221 250;
+  --aj-primary-on-container: 240 250 255;
+}
+
+/* Escala de fonte acessível (escala proporcional via rem) */
+html[data-font-scale='large'] {
+  font-size: 112.5%;
+}
+
+html[data-font-scale='xlarge'] {
+  font-size: 125%;
+}
+
 @layer base {
   html {
     font-family: 'Commissioner', system-ui, -apple-system, sans-serif;
-    background-color: #FAFCFF;
-    color: #151D21;
+    background-color: rgb(var(--aj-background));
+    color: rgb(var(--aj-on-background));
     scroll-behavior: smooth;
+    /* Bloqueia zoom acidental por toque duplo sem impedir acessibilidade na web */
+    touch-action: manipulation;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
     overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
+  /* Modo Híbrido: no app instalado (PWA standalone), trava pinça acidental preservando rolagem vertical */
+  html[data-pwa-zoom-lock='true'],
+  html[data-pwa-zoom-lock='true'] body {
+    touch-action: pan-y;
+  }
+
+  /* Evita zoom automático do teclado mobile ao focar em campos < 16px */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   button,
@@ -24,6 +272,21 @@
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;
     transition-duration: 120ms;
     transition-timing-function: ease-out;
+  }
+
+  html[data-contrast='high'] :focus-visible {
+    outline: 3px solid rgb(var(--aj-primary));
+    outline-offset: 2px;
+  }
+
+  html[data-reduced-motion='true'],
+  html[data-reduced-motion='true'] *,
+  html[data-reduced-motion='true'] *::before,
+  html[data-reduced-motion='true'] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -105,8 +368,8 @@
       rgba(224, 244, 255, 0.72) 0%,
       rgba(243, 250, 255, 0.56) 100%
     );
-    color: #0d536b;
-    border: 1px solid rgba(41, 102, 126, 0.26);
+    color: rgb(var(--aj-primary-on-container));
+    border: 1px solid rgb(var(--aj-primary) / 0.28);
     backdrop-filter: blur(10px) saturate(155%);
     -webkit-backdrop-filter: blur(10px) saturate(155%);
     box-shadow:
@@ -120,10 +383,29 @@
       rgba(205, 236, 255, 0.84) 0%,
       rgba(232, 246, 255, 0.72) 100%
     );
-    border-color: rgba(41, 102, 126, 0.42);
+    border-color: rgb(var(--aj-primary) / 0.45);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.92),
       0 10px 20px -10px rgba(13, 83, 107, 0.34);
+  }
+
+  html[data-theme='dark'] .btn-glass-soft {
+    background-image: linear-gradient(
+      135deg,
+      rgba(31, 69, 87, 0.72) 0%,
+      rgba(20, 44, 57, 0.62) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 6px 16px -10px rgba(0, 0, 0, 0.5);
+  }
+
+  html[data-theme='dark'] .btn-glass-soft:hover:not(:disabled) {
+    background-image: linear-gradient(
+      135deg,
+      rgba(39, 84, 105, 0.84) 0%,
+      rgba(25, 55, 71, 0.76) 100%
+    );
   }
 }
 
@@ -142,7 +424,7 @@
  * Transição Liquid Glass da tela-menu inicial (desliza para cima esmaecendo)
  * ========================================================================== */
 .home-menu-curtain {
-  background-color: rgba(255, 255, 255, 0.94);
+  background-color: rgb(var(--aj-surface-bright) / 0.94);
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   will-change: transform, opacity, backdrop-filter;
@@ -157,7 +439,7 @@
 .home-menu-curtain--entering {
   transform: translateY(-100%);
   opacity: 0.35;
-  background-color: rgba(244, 252, 250, 0.48);
+  background-color: rgb(var(--aj-surface-low) / 0.48);
   backdrop-filter: blur(26px) saturate(190%);
   -webkit-backdrop-filter: blur(26px) saturate(190%);
 }
@@ -165,7 +447,7 @@
 .home-menu-curtain--open {
   transform: translateY(0%);
   opacity: 1;
-  background-color: rgba(255, 255, 255, 0.94);
+  background-color: rgb(var(--aj-surface-bright) / 0.94);
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   box-shadow: 0 24px 60px -16px rgba(13, 83, 107, 0.14);
@@ -174,7 +456,7 @@
 .home-menu-curtain--exiting {
   transform: translateY(-100%);
   opacity: 0;
-  background-color: rgba(244, 252, 250, 0.22);
+  background-color: rgb(var(--aj-surface-low) / 0.22);
   backdrop-filter: blur(30px) saturate(210%);
   -webkit-backdrop-filter: blur(30px) saturate(210%);
   box-shadow: 0 32px 72px -12px rgba(0, 106, 99, 0.24);

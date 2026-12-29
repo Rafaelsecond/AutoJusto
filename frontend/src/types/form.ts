@@ -28,7 +28,10 @@ export interface VehicleFormDraft {
   adExtraction: ParsedAdResult | null;
 }
 
-export function createInitialFormDraft(vehicleType: VehicleType = 'cars'): VehicleFormDraft {
+export function createInitialFormDraft(
+  vehicleType: VehicleType = 'cars',
+  defaultUf: UF = 'SP',
+): VehicleFormDraft {
   return {
     vehicleType,
     inputMode: 'fipe',
@@ -36,7 +39,7 @@ export function createInitialFormDraft(vehicleType: VehicleType = 'cars'): Vehic
     modelCode: '',
     yearCode: '',
     mileageInput: '',
-    uf: 'SP',
+    uf: defaultUf,
     askingPriceInput: '',
     condition: 'bom',
     singleOwner: false,

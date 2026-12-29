@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type TouchEvent } from 'react';
 import { ArrowRight, Bookmark, BookOpen, ChevronUp, Scale, Search } from 'lucide-react';
+import { isReducedMotionActive } from '../utils/settings';
 
 export type HomeMenuDestination = 'input' | 'result' | 'budgets' | 'comparator' | 'guide';
 
@@ -50,10 +51,7 @@ export function HomeMenuOverlay({
   const dragStartRef = useRef<{ y: number; time: number; dragging: boolean } | null>(null);
   const suppressNextClickRef = useRef(false);
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion = isReducedMotionActive();
 
   useEffect(() => {
     if (exitTimerRef.current !== null) {
@@ -282,7 +280,7 @@ export function HomeMenuOverlay({
       >
         {/* Identidade suave no topo */}
         <div className="mb-7 flex flex-col items-center text-center sm:mb-9">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#006A63]/15 bg-[#E5F7F5]/85 text-[#006A63] shadow-sm backdrop-blur-md">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-great-deal/20 bg-great-deal-container/85 text-great-deal shadow-sm backdrop-blur-md">
             <Scale className="h-6 w-6" aria-hidden="true" />
           </span>
           <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
@@ -397,7 +395,7 @@ export function HomeMenuOverlay({
           <button
             type="button"
             onClick={() => handleChoose('comparator')}
-            className="mt-5 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-outline-variant/80 bg-white/80 px-4 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur-sm hover:border-primary hover:bg-primary-95/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-5 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-outline-variant/80 bg-surface-bright/85 px-4 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur-sm hover:border-primary hover:bg-primary-95/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span>Ir direto ao Comparador ({comparisonCount}/4)</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
